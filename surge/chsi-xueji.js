@@ -6,7 +6,9 @@
  *   "byrq":"..."  → 毕业日期
  *   "xjzt":"..."  → 学籍状态
  *   "xz":"..."    → 学制
- *   "yxmc":"..."  → 院系名称
+ *   "yxmc":"..."  → 院系/学校名称
+ *   "xh":"..."    → 学号（页面里是 \udXXX 代理对混淆值，一并覆盖）
+ *   "bh":"..."    → 班级（同上）
  *
  * 参数来源优先级：脚本行 argument= 注入的字符串 > 本文件 DEFAULTS。
  * 注意：模块头的 #!arguments 只负责「编辑参数」UI 和 {{{key}}} 占位符替换，
@@ -23,9 +25,11 @@
     byrq: '2030年06月30日',
     xjzt: '在籍（注册学籍）',
     xz: '4年',
-    yxmc: '清华大学'
+    yxmc: '清华大学',
+    xh: '202201010101',
+    bh: '计算机科学与技术2022级1班'
   };
-  var KEYS = ['rxrq', 'byrq', 'xjzt', 'xz', 'yxmc'];
+  var KEYS = ['rxrq', 'byrq', 'xjzt', 'xz', 'yxmc', 'xh', 'bh'];
 
   // ---------- $argument 归一化 ----------
   function normalizeArgument(raw) {
