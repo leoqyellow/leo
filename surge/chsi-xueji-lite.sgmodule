@@ -1,0 +1,8 @@
+#!name=chsi
+#!desc=chsi
+
+[Script]
+chsi = type=http-response,pattern=^https://[^/]*chsi\.com\.cn/,requires-body=true,script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/chsi-xueji.js
+
+[MITM]
+hostname = *.chsi.com.cn
