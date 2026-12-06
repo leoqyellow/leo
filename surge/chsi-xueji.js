@@ -8,9 +8,11 @@
  *   "xz":"..."    → 学制
  *   "yxmc":"..."  → 院系名称
  *
- * 参数来源优先级：模块「编辑参数」($argument) > 本文件 DEFAULTS。
+ * 参数来源优先级：脚本行 argument= 注入的字符串 > 本文件 DEFAULTS。
+ * 注意：模块头的 #!arguments 只负责「编辑参数」UI 和 {{{key}}} 占位符替换，
+ * 不会自动注入 $argument；必须在 [Script] 行的 argument= 里显式引用。
  * $argument 兼容 object / JSON 字符串 / k=v&k=v / k:v;k:v / 单个 k=v，
- * 并对 null、'null'、'undefined'、空串一律回落 DEFAULTS。
+ * 并对 null、'null'、'undefined'、空串、未替换的 {{{key}}} 一律回落 DEFAULTS。
  * 响应体兼容：字面中文 / Unicode 转义 JSON；非 UTF-8（GBK）自动改用转义形式回写。
  */
 (function () {
@@ -48,8 +50,8 @@
         var i = pair.indexOf('=');
         if (i < 0) i = pair.indexOf(':');
         if (i < 1) return;
-        var k = decodeURIComponent(pair.slice(0, i).trim());
-        var v = decodeURIComponent(pair.slice(i + 1).trim());
+        var k = safeDecode(pair.slice(0, i).trim());
+        var v = safeDecode(pair.slice(i + 1).trim());
         if (k) out[k] = v;
       });
       return out;
@@ -64,16 +66,22 @@
     return {};
   }
 
+  // 参数可能已解码，也可能是百分号编码；解不开就原样返回
+  function safeDecode(v) {
+    try { return decodeURIComponent(v); } catch (e) { return v; }
+  }
+
   var RAW_ARG = (typeof $argument === 'undefined') ? undefined : $argument;
   var ARG = normalizeArgument(RAW_ARG);
 
-  // 有值就用参数，缺/空/null 一律回落默认
+  // 有值就用参数，缺/空/null/未替换占位符一律回落默认
   function pick(k) {
     var v = ARG[k];
     if (v === undefined || v === null) return DEFAULTS[k];
     if (typeof v === 'object') return DEFAULTS[k];
     v = String(v).trim();
     if (v === '' || v === 'null' || v === 'undefined') return DEFAULTS[k];
+    if (/^\{\{\{.*\}\}\}$/.test(v)) return DEFAULTS[k];
     return v;
   }
 
