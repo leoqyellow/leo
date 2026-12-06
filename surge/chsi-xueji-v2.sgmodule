@@ -1,0 +1,8 @@
+#!name=学信网学籍改写
+#!desc=改写 chsi.com.cn 学籍字段
+
+[Script]
+chsi = type=http-response,pattern=^https:\/\/[^\/]*chsi\.com\.cn\/,requires-body=true,script-path=https://gh-proxy.com/https://raw.githubusercontent.com/leoqyellow/leo/main/surge/chsi-xueji.js,timeout=60
+
+[MITM]
+hostname = %APPEND% *.chsi.com.cn
