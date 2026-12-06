@@ -1,26 +1,95 @@
 /*
  * 学信网 (chsi.com.cn) 学籍信息改写 —— Surge http-response 脚本
  *
- * 由 5 条 response-override regex 规则转换而来：
+ * 字段映射：
  *   "rxrq":"..."  → 入学日期
  *   "byrq":"..."  → 毕业日期
  *   "xjzt":"..."  → 学籍状态
  *   "xz":"..."    → 学制
  *   "yxmc":"..."  → 院系名称
  *
- * 值可在 Surge 模块「编辑参数」里改，不必动脚本。
- * 兼容两种响应体：字面中文 / \uXXXX 转义 JSON；非 UTF-8 响应（GBK）自动改用 \uXXXX 回写。
+ * 参数来源优先级：模块「编辑参数」($argument) > 本文件 DEFAULTS。
+ * $argument 兼容 object / JSON 字符串 / k=v&k=v / k:v;k:v / 单个 k=v，
+ * 并对 null、'null'、'undefined'、空串一律回落 DEFAULTS。
+ * 响应体兼容：字面中文 / Unicode 转义 JSON；非 UTF-8（GBK）自动改用转义形式回写。
  */
 (function () {
-  var DEF = {
+  var DEBUG = true; // 排查参数传递时置 true，稳定后改 false
+
+  var DEFAULTS = {
     rxrq: '2026年09月01日',
     byrq: '2030年06月30日',
     xjzt: '在籍（注册学籍）',
     xz: '4年',
     yxmc: '清华大学'
   };
-  var ARG = (typeof $argument !== 'undefined' && $argument) ? $argument : {};
+  var KEYS = ['rxrq', 'byrq', 'xjzt', 'xz', 'yxmc'];
 
+  // ---------- $argument 归一化 ----------
+  function normalizeArgument(raw) {
+    if (raw === undefined || raw === null) return {};
+    if (typeof raw === 'object') return raw;
+    if (typeof raw !== 'string') return {};
+
+    var s = raw.trim();
+    if (!s || s === 'null' || s === 'undefined' || s === '{}') return {};
+
+    // 1) JSON：{"rxrq":"...","yxmc":"..."}
+    try {
+      var o = JSON.parse(s);
+      if (o && typeof o === 'object') return o;
+    } catch (e) {}
+
+    // 2) k=v&k=v 或 k:v;k:v
+    var sep = s.indexOf('&') > -1 ? '&' : (s.indexOf(';') > -1 ? ';' : '');
+    var out = {};
+    if (sep) {
+      s.split(sep).forEach(function (pair) {
+        var i = pair.indexOf('=');
+        if (i < 0) i = pair.indexOf(':');
+        if (i < 1) return;
+        var k = decodeURIComponent(pair.slice(0, i).trim());
+        var v = decodeURIComponent(pair.slice(i + 1).trim());
+        if (k) out[k] = v;
+      });
+      return out;
+    }
+
+    // 3) 单个 k=v
+    var j = s.indexOf('=');
+    if (j > 0) {
+      out[s.slice(0, j).trim()] = s.slice(j + 1).trim();
+      return out;
+    }
+    return {};
+  }
+
+  var RAW_ARG = (typeof $argument === 'undefined') ? undefined : $argument;
+  var ARG = normalizeArgument(RAW_ARG);
+
+  // 有值就用参数，缺/空/null 一律回落默认
+  function pick(k) {
+    var v = ARG[k];
+    if (v === undefined || v === null) return DEFAULTS[k];
+    if (typeof v === 'object') return DEFAULTS[k];
+    v = String(v).trim();
+    if (v === '' || v === 'null' || v === 'undefined') return DEFAULTS[k];
+    return v;
+  }
+
+  var VALUES = {};
+  KEYS.forEach(function (k) { VALUES[k] = pick(k); });
+
+  if (DEBUG) {
+    try {
+      var typeName = (RAW_ARG === undefined) ? 'undefined' : (RAW_ARG === null ? 'null' : typeof RAW_ARG);
+      var preview = (typeof RAW_ARG === 'string') ? RAW_ARG.slice(0, 160) : JSON.stringify(RAW_ARG);
+      console.log('[chsi] $argument type=' + typeName + ' raw=' + preview);
+      console.log('[chsi] matched=' + Object.keys(ARG).join(',') + ' effective=' + JSON.stringify(VALUES));
+    } catch (e) {}
+  }
+
+  // ---------- 响应体改写 ----------
   var body = $response.body;
   if (!body) { $done({}); return; }
 
@@ -39,12 +108,10 @@
     });
   }
 
-  Object.keys(DEF).forEach(function (k) {
-    var v = (ARG[k] !== undefined && ARG[k] !== null && String(ARG[k]) !== '')
-      ? String(ARG[k]) : DEF[k];
-    // 匹配 "key":"任意内容"，内容允许含 \" 之类的转义序列
+  KEYS.forEach(function (k) {
+    // 匹配 "key":"任意内容"，内容允许含转义序列
     var re = new RegExp('"' + k + '"\\s*:\\s*"(?:[^"\\\\]|\\\\.)*"', 'g');
-    body = body.replace(re, '"' + k + '":"' + enc(v) + '"');
+    body = body.replace(re, '"' + k + '":"' + enc(VALUES[k]) + '"');
   });
 
   $done({ body: body });
