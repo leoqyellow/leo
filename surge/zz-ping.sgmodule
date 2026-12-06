@@ -1,0 +1,5 @@
+#!name=ping
+#!desc=parser test
+
+[URL Rewrite]
+^https:\/\/example\.com\/ping$ https://example.com/pong 302
