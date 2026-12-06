@@ -2,7 +2,6 @@
 #!desc=改写 chsi.com.cn 响应中的 rxrq（入学日期）、byrq（毕业日期）、xjzt（学籍状态）、xz（学制）、yxmc（院系名称）。值在「编辑参数」里改。
 #!author=leoqyellow
 #!homepage=https://github.com/leoqyellow/leo/tree/main/surge
-#!system=ios,mac
 #!arguments=rxrq:2026年09月01日,byrq:2030年06月30日,xjzt:在籍（注册学籍）,xz:4年,yxmc:清华大学
 #!arguments-desc=五个字段的目标值。不要清空输入框，空值会回落到脚本内置默认值。
 
