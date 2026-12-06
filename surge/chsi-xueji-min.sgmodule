@@ -1,0 +1,8 @@
+#!name=学信网学籍改写
+#!desc=改写 chsi.com.cn 响应中的 rxrq/byrq/xjzt/xz/yxmc
+
+[Script]
+chsi_xueji = type=http-response,script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/chsi-xueji.js,pattern=^https://[^/]*chsi\.com\.cn/,requires-body=true,max-size=2000000,timeout=15
+
+[MITM]
+hostname = %APPEND% *.chsi.com.cn
