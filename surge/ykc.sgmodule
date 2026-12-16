@@ -1,0 +1,11 @@
+#!name=云快充充电（YTC）小程序去广告
+#!desc=过滤云快充小程序广告、活动和推广入口
+
+[URL Rewrite]
+^https:\/\/api\.ychxing\.com\/dsp\/advertising\/ - reject
+
+[Script]
+YKC = type=http-response, pattern=^https:\/\/hanguw\.ykccn\.com\/api\/guz\/app\/(?:index\/(?:listAds|listQuickEntries|queryEnterpriseWeChatConfig)|marketing\/(?:activity\/guide|user-growth-task\/detail|marketing-card\/common\/query)|common\/view\/fetchPageComponent|premium-service\/tab-bar|user\/center), requires-body=1, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/ykc.js
+
+[MITM]
+hostname = %APPEND% api.ychxing.com, hanguw.ykccn.com
