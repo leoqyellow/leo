@@ -1,11 +1,12 @@
-#!name=NodeSeek 每日签到（FlClash 安卓）
-#!desc=首次将 TokenHost 改为 www，登录后打开自己的个人名片，会立即尝试签到。提示保存成功后改回 off，保留模块和 HTTPS 解密开启。每天本地时间 09:15 签到。
+#!name=NodeSeek 每日签到（FlClash 安卓 v2）
+#!desc=首次将 TokenHost 改为 www，登录后访问 https://www.nodeseek.com/?leo_ns_bind=1 或打开自己的个人名片，会立即尝试签到。提示保存成功后改回 off，保留模块和 HTTPS 解密开启。每天本地时间 09:15 签到。
 #!arguments=TokenHost:off,Random:false
 #!arguments-desc=TokenHost 仅在绑定时填 www，完成后填 off。Random 填 false 固定奖励，true 随机奖励。登录信息保存在本机脚本存储，仅用于 NodeSeek。
 
 [Script]
-NodeSeek-Bind = type=http-response,pattern=^https:\/\/{{{TokenHost}}}\.nodeseek\.com\/api\/account\/getInfo\/[^/?#]+(?:\?|$),requires-body=false,script-path=https://raw.githubusercontent.com/leoqyellow/leo/dc9057441648fb57ba8341b75e43bb33a1a4c202/android/nodeseek-flclash.js,argument={{{Random}}},timeout=20
-NodeSeek-Daily = type=cron,cronexp="15 9 * * *",script-path=https://raw.githubusercontent.com/leoqyellow/leo/dc9057441648fb57ba8341b75e43bb33a1a4c202/android/nodeseek-flclash.js,argument={{{Random}}},timeout=20
+NodeSeek-Link = type=http-request,pattern=^https:\/\/{{{TokenHost}}}\.nodeseek\.com(:443)?\/\?leo_ns_bind=1$,script-path=https://raw.githubusercontent.com/leoqyellow/leo/39117d65ee80d170e377583e13775af0818b5ab8/android/nodeseek-flclash.js,argument={{{Random}}},timeout=20
+NodeSeek-Bind = type=http-response,pattern=^https:\/\/{{{TokenHost}}}\.nodeseek\.com(:443)?\/api\/account\/getInfo\/,requires-body=false,script-path=https://raw.githubusercontent.com/leoqyellow/leo/39117d65ee80d170e377583e13775af0818b5ab8/android/nodeseek-flclash.js,argument={{{Random}}},timeout=20
+NodeSeek-Daily = type=cron,cronexp="15 9 * * *",script-path=https://raw.githubusercontent.com/leoqyellow/leo/39117d65ee80d170e377583e13775af0818b5ab8/android/nodeseek-flclash.js,argument={{{Random}}},timeout=20
 
 [MITM]
 hostname = %APPEND% {{{TokenHost}}}.nodeseek.com
