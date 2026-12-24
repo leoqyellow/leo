@@ -713,13 +713,15 @@ function teldMode() {
     return (typeof $request !== "undefined" && $request) ? "capture" : "task";
 }
 
-if (teldMode() === "capture") {
+const TELD_HAS_REQUEST = typeof $request !== "undefined" && !!$request;
+if (teldMode() === "capture" && TELD_HAS_REQUEST) {
     const arg = typeof $argument !== "undefined" ? String($argument || "") : "";
     if (!/(?:^|&)capture=0(?:&|$)/.test(arg)) {
         try { teldCapture(); } catch (e) { teldLog("CK 保存失败：" + teldError(e)); }
     }
     $done({});
 } else {
+    if (teldMode() === "capture") teldLog("手动运行无请求可捕获，改为执行签到");
     teldTask().catch(err => {
         const msg = teldError(err);
         teldLog("任务失败：" + msg);
