@@ -1,0 +1,18 @@
+#!name=中国移动签到
+#!desc=中国移动 App 签到有礼每日签到，自动捕获活动 CK / App 登录凭证 / 自动登录模板，CK 失效时自动刷新。先打开中国移动 App「我的 → 签到有礼」进入签到页一次完成凭证捕获（冷启动 App 一次可捕获自动登录模板），之后每天按设定时间自动签到。需开启 MitM 并信任证书。
+#!author=TG@ZenMoFiShi（Surge 适配：leoqyellow）
+#!homepage=https://github.com/leoqyellow/leo/tree/main/surge
+#!arguments=hour:8,minute:5,notify:1,capture:1
+#!arguments-desc=hour：每天签到的小时（0-23）。minute：每天签到的分钟（0-59）。notify：通知开关，1 开、0 关（关掉后签到成功/失败都不弹通知）。capture：获取 CK 开关，1 开、0 关（CK 已获取后可关掉，不再捕获/更新登录态）。
+
+[Script]
+中国移动活动 CK 捕获 = type=http-request, pattern=^https:\/\/wx\.10086\.cn\/qwhdhub\/api\/mark\/, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/cmcc_sign.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
+中国移动活动页 CK 捕获 = type=http-response, pattern=^https:\/\/wx\.10086\.cn\/qwhdhub\/qwhdmark\/, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/cmcc_sign.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
+中国移动登录 CK 捕获 = type=http-request, pattern=^https:\/\/wx\.10086\.cn\/qwhdsso\/appTokenLogin, requires-body={{{capture}}}, max-size=1048576, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/cmcc_sign.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
+中国移动登录凭证捕获 = type=http-response, pattern=^https:\/\/wx\.10086\.cn\/qwhdsso\/appTokenLogin, requires-body={{{capture}}}, max-size=1048576, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/cmcc_sign.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
+中国移动自动登录模板捕获 = type=http-request, pattern=^https:\/\/client\.app\.coc\.10086\.cn\/biz-orange\/LN\/.+autoLogin, requires-body={{{capture}}}, max-size=1048576, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/cmcc_sign.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
+中国移动自动登录 CK 捕获 = type=http-response, pattern=^https:\/\/client\.app\.coc\.10086\.cn\/biz-orange\/LN\/.+autoLogin, requires-body={{{capture}}}, max-size=1048576, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/cmcc_sign.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
+中国移动签到 = type=cron, cronexp="{{{minute}}} {{{hour}}} * * *", wake-system=true, timeout=120, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/cmcc_sign.js, argument=mode=task&notify={{{notify}}}
+
+[MITM]
+hostname = %APPEND% wx.10086.cn, client.app.coc.10086.cn

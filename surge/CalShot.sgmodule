@@ -1,0 +1,13 @@
+#!name=CalShot 每日打卡
+#!desc=CalShot 每日打卡，自动捕获请求头。先打开 CalShot App 触发统计/资料请求完成凭证捕获，之后每天按设定时间自动打卡。需开启 MitM 并信任证书。
+#!author=怎么肥事（Surge 适配：leoqyellow）
+#!homepage=https://github.com/leoqyellow/leo/tree/main/surge
+#!arguments=hour:8,minute:1,notify:1,capture:1
+#!arguments-desc=hour：每天签到的小时（0-23）。minute：每天签到的分钟（0-59）。notify：通知开关，1 开、0 关（关掉后签到成功/失败都不弹通知）。capture：获取 CK 开关，1 开、0 关（CK 已获取后可关掉，不再捕获/更新登录态）。
+
+[Script]
+CalShot CK 捕获 = type=http-request, pattern=^https:\/\/calshotapi\.sdtsdt\.net\/api\/v1\/(check-ins\/statistics|co-builder\/profile), timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/CalShot.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
+CalShot 每日打卡 = type=cron, cronexp="{{{minute}}} {{{hour}}} * * *", wake-system=true, timeout=60, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/CalShot.js, argument=mode=task&notify={{{notify}}}
+
+[MITM]
+hostname = %APPEND% calshotapi.sdtsdt.net

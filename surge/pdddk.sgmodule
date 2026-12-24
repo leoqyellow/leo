@@ -1,0 +1,15 @@
+#!name=拼多多打卡
+#!desc=拼多多百亿补贴会员每日打卡与消费券点亮。打开拼多多 → 百亿补贴会员页（打卡页）一次自动获取 CK（消费券点亮还需打开消费券页一次），之后每天按设定时间自动打卡。需开启 MitM 并信任证书。
+#!author=TG@ZenMoFiShi（Surge 适配：leoqyellow）
+#!homepage=https://github.com/leoqyellow/leo/tree/main/surge
+#!arguments=hour:8,minute:18,notify:1,capture:1
+#!arguments-desc=hour：每天打卡的小时（0-23）。minute：每天打卡的分钟（0-59）。notify：通知开关，1 开、0 关（关掉后打卡成功/失败都不弹通知）。capture：获取 CK 开关，1 开、0 关（CK 已获取后可关掉，不再捕获/更新登录态）。
+
+[Script]
+拼多多 CK 捕获 = type=http-request, pattern=^https:\/\/m\.pinduoduo\.net\/, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/pdddk.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
+拼多多 CK 捕获（API） = type=http-request, pattern=^https:\/\/api\.pinduoduo\.com\/api\/, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/pdddk.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
+拼多多 CK 捕获（移动端） = type=http-request, pattern=^https:\/\/mobile\.yangkeduo\.com\/, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/pdddk.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
+拼多多打卡 = type=cron, cronexp="{{{minute}}} {{{hour}}} * * *", wake-system=true, timeout=120, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/pdddk.js, argument=mode=task&notify={{{notify}}}
+
+[MITM]
+hostname = %APPEND% m.pinduoduo.net, api.pinduoduo.com, mobile.yangkeduo.com

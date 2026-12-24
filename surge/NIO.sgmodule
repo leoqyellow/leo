@@ -1,0 +1,14 @@
+#!name=蔚来签到与惊喜商城
+#!desc=蔚来 App 每日签到与惊喜商城浏览任务。打开蔚来 App 福利中心/签到页一次完成凭证捕获，之后每天按设定时间自动签到。需开启 MitM 并信任证书。
+#!author=TG@ZenMoFiShi（Surge 适配：leoqyellow）
+#!homepage=https://github.com/leoqyellow/leo/tree/main/surge
+#!arguments=hour:8,minute:40,notify:1,capture:1
+#!arguments-desc=hour：每天签到的小时（0-23）。minute：每天签到的分钟（0-59）。notify：通知开关，1 开、0 关（关掉后签到成功/失败都不弹通知）。capture：获取 CK 开关，1 开、0 关（CK 已获取后可关掉，不再捕获/更新登录态）。
+
+[Script]
+蔚来 CK 捕获（福利中心） = type=http-request, pattern=^https:\/\/gateway-front-external\.nio\.com\/moat\/2001244\/n\/c\/csd-config\/config, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/NIO.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
+蔚来 CK 捕获（签到页） = type=http-request, pattern=^https:\/\/app\.nio\.com\/n\/c\/award\/v2\/checkin, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/NIO.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
+蔚来签到与惊喜商城 = type=cron, cronexp="{{{minute}}} {{{hour}}} * * *", wake-system=true, timeout=60, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/NIO.js, argument=mode=task&notify={{{notify}}}
+
+[MITM]
+hostname = %APPEND% app.nio.com, gateway-front-external.nio.com

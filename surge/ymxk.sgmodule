@@ -1,0 +1,16 @@
+#!name=悦马星空签到
+#!desc=悦马星空小程序每日签到，自动获取并刷新登录态。打开悦马星空小程序（我的页）一次自动获取 CK，之后每天按设定时间自动签到。需开启 MitM 并信任证书。
+#!author=TG@ZenMoFiShi（Surge 适配：leoqyellow）
+#!homepage=https://github.com/leoqyellow/leo/tree/main/surge
+#!arguments=hour:8,minute:30,notify:1,capture:1
+#!arguments-desc=hour：每天签到的小时（0-23）。minute：每天签到的分钟（0-59）。notify：通知开关，1 开、0 关（关掉后签到成功/失败都不弹通知）。capture：获取 CK 开关，1 开、0 关（CK 已获取后可关掉，不再捕获/更新登录态）。
+
+[Script]
+悦马星空 CK 捕获 = type=http-request, pattern=^https:\/\/appapi\.changan-mazda\.com\.cn\/, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/ymxk.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
+悦马星空登录 CK 捕获 = type=http-response, pattern=^https:\/\/appapi\.changan-mazda\.com\.cn\/api-auth\/oauth\/mobile\/mobileLogin(?:V2)?, requires-body={{{capture}}}, max-size=1048576, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/ymxk.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
+悦马星空用户 CK 捕获 = type=http-response, pattern=^https:\/\/appapi\.changan-mazda\.com\.cn\/api-auth\/oauth\/current\/user, requires-body={{{capture}}}, max-size=1048576, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/ymxk.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
+悦马星空微信 CK 捕获 = type=http-response, pattern=^https:\/\/appapi\.changan-mazda\.com\.cn\/api-user\/user\/usernameForWxV2, requires-body={{{capture}}}, max-size=1048576, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/ymxk.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
+悦马星空签到 = type=cron, cronexp="{{{minute}}} {{{hour}}} * * *", wake-system=true, timeout=60, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/ymxk.js, argument=mode=task&notify={{{notify}}}
+
+[MITM]
+hostname = %APPEND% appapi.changan-mazda.com.cn

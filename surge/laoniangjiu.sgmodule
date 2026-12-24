@@ -1,0 +1,14 @@
+#!name=老娘舅中式快餐签到
+#!desc=老娘舅中式快餐自动签到并保活登录态。打开老娘舅中式快餐小程序首页一次自动获取 CK，之后每 2 小时自动运行（原版固定时间，不可改）。需开启 MitM 并信任证书。
+#!author=TG@ZenMoFiShi（Surge 适配：leoqyellow）
+#!homepage=https://github.com/leoqyellow/leo/tree/main/surge
+#!arguments=notify:1,capture:1
+#!arguments-desc=notify：通知开关，1 开、0 关（关掉后签到成功/失败都不弹通知）。capture：获取 CK 开关，1 开、0 关（CK 已获取后可关掉，不再捕获/更新登录态）。签到时间为原版固定每 2 小时（整点后 10 分），无 hour/minute 参数。
+
+[Script]
+老娘舅 CK 捕获 = type=http-request, pattern=^https?:\/\/(?:webapi|qmwebapi)\.qmai\.cn\/web\/.*, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/laoniangjiu.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
+老娘舅登录 CK 捕获 = type=http-response, pattern=^https?:\/\/(?:webapi|qmwebapi)\.qmai\.cn\/web\/account-center\/oauth\/mini-app-login, requires-body={{{capture}}}, max-size=1048576, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/laoniangjiu.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
+老娘舅中式快餐签到 = type=cron, cronexp="10 0,2,4,6,8,10,12,14,16,18,20,22 * * *", wake-system=true, timeout=120, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/laoniangjiu.js, argument=mode=task&notify={{{notify}}}
+
+[MITM]
+hostname = %APPEND% webapi.qmai.cn, qmwebapi.qmai.cn

@@ -1,0 +1,13 @@
+#!name=一点万象签到
+#!desc=一点万象（万象星）每日签到，自动捕获签到参数。先打开 App 进入签到页完成捕获，之后每天按设定时间自动签到。需开启 MitM 并信任证书。
+#!author=怎么肥事（Surge 适配：leoqyellow）
+#!homepage=https://github.com/leoqyellow/leo/tree/main/surge
+#!arguments=hour:0,minute:1,notify:1,capture:1
+#!arguments-desc=hour：每天签到的小时（0-23）。minute：每天签到的分钟（0-59）。notify：通知开关，1 开、0 关（关掉后签到成功/失败都不弹通知）。capture：获取 CK 开关，1 开、0 关（CK 已获取后可关掉，不再捕获/更新登录态）。
+
+[Script]
+一点万象 CK 捕获 = type=http-request, pattern=^https?:\/\/app\.mixcapp\.com\/mixc\/gateway, requires-body={{{capture}}}, max-size=1048576, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/mixc_signin.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
+一点万象签到 = type=cron, cronexp="{{{minute}}} {{{hour}}} * * *", wake-system=true, timeout=60, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/mixc_signin.js, argument=mode=task&notify={{{notify}}}
+
+[MITM]
+hostname = %APPEND% app.mixcapp.com

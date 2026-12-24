@@ -1,0 +1,13 @@
+#!name=一点点奶茶签到
+#!desc=一点点奶茶（alittleTea+）小程序每日签到与连签奖励核对、自动补签（仅消耗已有次数、不自动下单）、订阅保持50积分与分享积分任务（周上限100积分），自动获取并用 openid+unionid 自动刷新 CK。打开小程序进入我的/签到页一次完成凭证捕获，之后每天按设定时间自动签到。需开启 MitM 并信任证书。
+#!author=TG@ZenMoFiShi（Surge 适配：leoqyellow）
+#!homepage=https://github.com/leoqyellow/leo/tree/main/surge
+#!arguments=hour:8,minute:38,notify:1,capture:1
+#!arguments-desc=hour：每天签到的小时（0-23）。minute：每天签到的分钟（0-59）。notify：通知开关，1 开、0 关（关掉后签到成功/失败都不弹通知）。capture：获取 CK 开关，1 开、0 关（CK 已获取后可关掉，不再捕获/更新登录态）。
+
+[Script]
+一点点奶茶 CK 捕获 = type=http-request, pattern=^https:\/\/crmapi\.alittle-group\.cn\/, requires-body={{{capture}}}, max-size=1048576, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/alittle_sign.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
+一点点奶茶签到 = type=cron, cronexp="{{{minute}}} {{{hour}}} * * *", wake-system=true, timeout=120, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/alittle_sign.js, argument=mode=task&notify={{{notify}}}
+
+[MITM]
+hostname = %APPEND% crmapi.alittle-group.cn

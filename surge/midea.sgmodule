@@ -1,0 +1,15 @@
+#!name=美的服务签到
+#!desc=美的服务小程序每日签到，自动获取并刷新登录态。打开美的服务小程序并登录一次自动获取 CK，之后每天按设定时间自动签到。需开启 MitM 并信任证书。
+#!author=TG@ZenMoFiShi（Surge 适配：leoqyellow）
+#!homepage=https://github.com/leoqyellow/leo/tree/main/surge
+#!arguments=hour:9,minute:10,notify:1,capture:1
+#!arguments-desc=hour：每天签到的小时（0-23）。minute：每天签到的分钟（0-59）。notify：通知开关，1 开、0 关（关掉后签到成功/失败都不弹通知）。capture：获取 CK 开关，1 开、0 关（CK 已获取后可关掉，不再捕获/更新登录态）。
+
+[Script]
+美的登录 CK 捕获 = type=http-response, pattern=^https:\/\/mcsp\.midea\.com\/api\/cms_bff\/mcsp-uc-mvip-bff\/app\/login\/wx\/mini\/getLoginInfo\.do, requires-body={{{capture}}}, max-size=1048576, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/midea.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
+美的 CK 捕获 = type=http-request, pattern=^https:\/\/mcsp\.midea\.com\/api\/, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/midea.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
+美的 CK 捕获（API） = type=http-request, pattern=^https:\/\/mcsp-api\.midea\.com\/api\/, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/midea.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
+美的服务签到 = type=cron, cronexp="{{{minute}}} {{{hour}}} * * *", wake-system=true, timeout=60, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/midea.js, argument=mode=task&notify={{{notify}}}
+
+[MITM]
+hostname = %APPEND% mcsp.midea.com, mcsp-api.midea.com
