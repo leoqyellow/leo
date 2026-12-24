@@ -490,13 +490,17 @@ function teldCapture() {
         st.cityCode = city;
         changed = true;
     }
-    if (!changed) return;
-    st.capturedAt = Date.now();
     const first = !st.ckNotified && !!st.telda && !!st.teldb;
     if (first) st.ckNotified = true;
+    // 每次获取到 CK 都通知；同一分钟内小程序的多次请求只弹一次，避免刷屏
+    const now = Date.now();
+    const shouldNotify = first || tokenUpdated || now - (st.ckNotifyAt || 0) >= 60000;
+    if (!changed && !shouldNotify) return;
+    st.capturedAt = now;
+    if (shouldNotify) st.ckNotifyAt = now;
     teldSave(st);
-    teldLog("CK " + (tokenUpdated ? "已更新" : "已保存") + (first ? "（首次）" : ""));
-    if (first || tokenUpdated) {
+    teldLog("CK " + (tokenUpdated ? "已更新" : changed ? "已保存" : "已获取（未变化）") + (first ? "（首次）" : ""));
+    if (shouldNotify) {
         const chosen = teldChosenName(st);
         if (chosen) teldNotify("CK 获取成功", "按小程序里的奖品打卡：" + chosen + "\n每日自动签到并刷新凭证");
         else teldNotify("CK 获取成功", "登录态已保存\n请打开小程序 →「我的」→「签到」选好奖品并开始打卡，之后每天自动签这一个");
