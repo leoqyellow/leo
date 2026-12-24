@@ -496,9 +496,9 @@ function teldCapture() {
     if (first) st.ckNotified = true;
     teldSave(st);
     teldLog("CK " + (tokenUpdated ? "已更新" : "已保存") + (first ? "（首次）" : ""));
-    if (first) {
+    if (first || tokenUpdated) {
         const chosen = teldChosenName(st);
-        if (chosen) teldNotify("CK 获取成功", "按小程序里的奖品打卡：" + chosen + "\n每日 08:25 自动签到并刷新凭证");
+        if (chosen) teldNotify("CK 获取成功", "按小程序里的奖品打卡：" + chosen + "\n每日自动签到并刷新凭证");
         else teldNotify("CK 获取成功", "登录态已保存\n请打开小程序 →「我的」→「签到」选好奖品并开始打卡，之后每天自动签这一个");
     }
 }
