@@ -1,0 +1,111 @@
+// Run with node tests/surge-checkin.cjs. All network and storage APIs are mocked.
+const fs = require('node:fs');
+const vm = require('node:vm');
+const assert = require('node:assert/strict');
+const dir = require('node:path').join(__dirname, '../surge');
+const names = 'CalShot GQSH LKXDYF LaiChong NIO Nodeseek_NsCheckin SLY XXCD alittle_sign cmcc_sign hongze laoniangjiu midea mixc_signin pdddk pingme qqmusic t3 teld wetalk wxnwhchd wytc ymxk'.split(' ');
+const read = file => fs.readFileSync(dir + '/' + file, 'utf8');
+
+async function run(name, {arg='mode=task', headers, response, store={}, failWrite=false, status=200, body='{}', error=null}={}) {
+  const notices=[], logs=[], calls=[], done=[], writes=[];
+  function http(req, cb) {
+    calls.push(req);
+    cb(error, {status}, body);
+  }
+  const context = {
+    $argument: arg, $done: value => done.push(value),
+    $persistentStore: {read: k=>store[k] ?? null, write(v,k) {
+      writes.push(k);
+      if (failWrite) return false;
+      store[k]=v;
+      return true;
+    }},
+    $notification: {post: (...a)=>notices.push(a)},
+    console: {log: (...a)=>logs.push(a)},
+    $httpClient: {post:http, get:http}, setTimeout, clearTimeout
+  };
+  if (headers) context.$request={url:'https://example.invalid/',method:'POST',headers,body:'{}'};
+  if (response) context.$response={status:200,headers:{},body:'{}'};
+  vm.runInNewContext(read(name+'.js'),context,{filename:name+'.js', timeout:1500});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(done.length,1,name+' '+arg+' completion');
+  assert.ok(!JSON.stringify([logs,notices]).includes('PRIVATE_MARKER'),name+' credential leak');
+  return {notices,calls,writes,store,context,done};
+}
+
+(async()=>{
+  let count=0;
+  for (const name of names) {
+    const moduleText=read(name+'.sgmodule');
+    const rules=moduleText.split('\n').filter(line=>line.includes('type=http-'));
+    assert.ok(rules.length && moduleText.includes('type=cron'));
+    for (const line of rules) {
+      new RegExp(line.split('pattern=')[1].split(', ')[0]);
+      assert.ok(line.includes('/'+name+'.js'));
+      const r=await run(name,{arg:'mode=capture&capture=0',headers:{Cookie:'PRIVATE_MARKER'},response:line.includes('type=http-response')});
+      assert.equal(r.writes.length+r.calls.length+r.notices.length,0,name);
+      assert.equal(JSON.stringify(r.done[0]),'{}',name);
+      const on=await run(name,{arg:'mode=capture&capture=1&notify=0',headers:{},response:line.includes('type=http-response')});
+      assert.equal(JSON.stringify(on.done[0]),'{}',name);
+      assert.equal(on.notices.length+on.calls.length,0,name);
+      count++;
+    }
+    for (const mode of ['task','capture']) {
+      const r=await run(name,{arg:'mode='+mode+'&notify=0'});
+      assert.equal(r.calls.length+r.notices.length,0,name);
+      const match=read(name+'.js').match(/function ((?:__surge|surge|cmcc|al)Fetch)\(/);
+      if (!match || mode!=='task') continue;
+      const fetch=r.context[match[1]];
+      const out=await fetch({method:'POST',url:'https://example.invalid/',headers:{'Content-Length':'90',Test:'keep'},body:'',opts:{redirection:false,policy:'direct'}});
+      const req=r.calls[0];
+      assert.equal(req['auto-redirect'],false);
+      assert.equal(req.policy,'DIRECT');
+      assert.equal(req.timeout,15);
+      assert.equal(req.headers.Test,'keep');
+      assert.equal(req.headers['Content-Length'],undefined);
+      assert.equal(out.statusCode,200);
+      await assert.rejects(fetch({method:'INVALID'}),/不支持/);
+      assert.equal(r.calls.length,1);
+    }
+  }
+  const ns='Nodeseek_NsCheckin';
+  const arg='mode=capture';
+  for (const name of [ns,'SLY','CalShot']) {
+    const headers={cOOkie:'session=PRIVATE_MARKER',aUThorization:'Bearer PRIVATE_MARKER'};
+    const {store,notices}=await run(name,{arg,headers});
+    assert.equal(notices.length,1,name);
+    assert.ok(JSON.stringify(store).includes('PRIVATE_MARKER'));
+    const incomplete=await run(name,{arg,headers:{Accept:'*/*'},store});
+    assert.equal(incomplete.writes.length,0);
+    assert.equal((await run(name,{arg,headers,store})).notices.length,0);
+    const failed=await run(name,{arg,headers,failWrite:true});
+    assert.match(JSON.stringify(failed.notices),/保存失败/);
+    const timeout=await run(name,{store,error:'timeout'});
+    assert.equal(timeout.calls.length,1);
+    assert.match(JSON.stringify(timeout.notices),/timeout/);
+    if(name===ns) {
+      for (const body of ['<html>login</html>','{"success":false}','{}','{"success":true}']) {
+        const task=await run(ns,{store,body});
+        assert.equal(task.notices[0][1]==='签到成功',body==='{"success":true}');
+      }
+    }
+    store[Object.keys(store)[0]]='{';
+    assert.equal((await run(name,{store})).calls.length,0);
+  }
+  const key='a'.repeat(32), uid='b'.repeat(32), other='c'.repeat(32);
+  const hongze={hongze_accounts:JSON.stringify({[uid+'; '+other]:{}})};
+  const cookie=key+'='+uid+'; '+other+'='+uid;
+  await run('hongze',{arg,headers:{Cookie:cookie},store:hongze});
+  assert.deepEqual(Object.keys(JSON.parse(hongze.hongze_accounts)),[uid]);
+  const signed=await run('hongze',{store:hongze,body:'{"code":0}'});
+  assert.equal(signed.calls.length,1);
+  assert.ok(!JSON.stringify(signed.notices).includes(uid));
+  const store={};
+  const capture=Cookie=>run('teld',{arg,headers:{Cookie},store});
+  assert.equal((await capture('teldb=PRIVATE_MARKER')).notices.length,0);
+  assert.equal((await capture('telda=token1')).notices.length,1);
+  assert.equal((await capture('telda=token2')).notices.length,0);
+  const writeError=await run('teld',{arg,headers:{Cookie:'telda=one; teldb=two'},failWrite:true});
+  assert.match(JSON.stringify(writeError.notices),/保存失败/);
+  console.log(names.length+' scripts, '+count+' capture rules and regression cases passed');
+})().catch(e=>{console.error(e);process.exitCode=1});

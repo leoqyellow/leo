@@ -43,22 +43,41 @@ function __surgeCkNotify(state, saveFn, notifyFn, title, body) {
     try { saveFn(state); } catch (e) {}
     notifyFn(title, body);
 }
-// QX $task.fetch -> Surge $httpClient.get/post；透传 policy/timeout，其余 QX 专有 opts 丢弃。
-function __surgeFetch(opts) {
-    opts = opts || {};
-    const method = String(opts.method || "GET").toUpperCase();
-    const req = { url: opts.url, headers: opts.headers || {} };
-    if (opts.body !== undefined && opts.body !== null) req.body = opts.body;
-    if (opts.policy) req.policy = opts.policy;
-    if (opts.timeout) req.timeout = opts.timeout;
+// QX $task.fetch -> Surge $httpClient.get/post；透传策略、超时与重定向设置。
+function __surgeFetch(request) {
     return new Promise(function (resolve, reject) {
-        const cb = function (error, response, data) {
-            if (error) { reject(new Error(String(error))); return; }
-            const status = response ? (response.status || response.statusCode || 0) : 0;
-            resolve({ statusCode: status, status: status, headers: (response && response.headers) || {}, body: data || "" });
-        };
-        if (method === "GET") $httpClient.get(req, cb);
-        else $httpClient.post(req, cb);
+        const method = String(request.method || "GET").toLowerCase();
+        const opts = request.opts || {};
+        const req = { url: request.url, headers: {}, timeout: Number(request.timeout) || 15 };
+        // Surge 根据实际请求重新计算长度，避免重放过期的传输头。
+        for (const key of Object.keys(request.headers || {})) {
+            if (!/^(content-length|transfer-encoding|connection)$/i.test(key)) {
+                req.headers[key] = request.headers[key];
+            }
+        }
+        if (request.body != null) req.body = request.body;
+        if (typeof opts.redirection === "boolean") req["auto-redirect"] = opts.redirection;
+        const policy = request.policy || opts.policy;
+        if (policy) req.policy = /^(direct|reject)$/i.test(policy) ? policy.toUpperCase() : policy;
+
+        function fail(reason) {
+            const error = new Error(String((reason && reason.message) || reason));
+            error.error = error.message;
+            reject(error);
+        }
+        if (!/^(get|post|put|delete|head|patch|options)$/.test(method) || typeof $httpClient[method] !== "function") {
+            return fail("不支持的请求方法：" + method);
+        }
+        try {
+            $httpClient[method](req, function (error, response, data) {
+                if (error) return fail(error);
+                const status = Number(response && (response.status || response.statusCode));
+                if (!status) return fail("未收到 HTTP 状态码");
+                resolve({ status, statusCode: status, headers: response.headers || {}, body: data || "" });
+            });
+        } catch (error) {
+            fail(error);
+        }
     });
 }
 
@@ -274,8 +293,8 @@ function pddCaptureRequest(req) {
     const hasCk = !!(hdrToken || cookieMap.PDDAccessToken || (st.token && Object.keys(cookieMap).length));
     if (hasCk && st.token) {
         pddLog("CK 已" + (tokenChanged ? (oldToken ? "更新" : "获取") : "获取（未变化）") + "，Cookie 项数=" + Object.keys(st.cookies || {}).length + "，anti-token=" + (st.antiToken ? "有" : "无"));
-        if (tokenChanged && oldToken) __surgeCkNotify(st, pddSave, pddNotify, "CK 已更新", "已捕获新的登录凭证");
-        else __surgeCkNotify(st, pddSave, pddNotify, "CK 获取成功", "登录凭证已保存，每日自动打卡");
+        if (tokenChanged && oldToken) __surgeCkNotify(st, pddSave, pddNotify, "登录凭据已更新", "之后将使用新凭据打卡");
+        else __surgeCkNotify(st, pddSave, pddNotify, "登录凭据已保存", "之后将每天自动打卡");
     }
 }
 
@@ -411,11 +430,11 @@ let pddAuthFailed = false;
 async function pddSignCron() {
     const st = pddLoad();
     if (!st.token && !st.uid) {
-        pddNotify("未获取到 CK", "请先打开拼多多 → 百亿补贴会员页（打卡页）一次，自动获取登录凭证");
+        pddNotify("尚未获取登录凭据", "请先打开拼多多 → 百亿补贴会员页（打卡页）一次，自动获取登录凭证");
         return;
     }
     if (!st.token || !st.uid) {
-        pddNotify("CK 不完整", "缺少 " + (!st.token ? "PDDAccessToken" : "pdd_user_id") + "，请打开拼多多百亿补贴会员页一次");
+        pddNotify("登录凭据不完整", "缺少 " + (!st.token ? "PDDAccessToken" : "pdd_user_id") + "，请打开拼多多百亿补贴会员页一次");
         return;
     }
     pddLog("开始：uid=" + st.uid + "，token 长度=" + st.token.length);
@@ -431,7 +450,7 @@ async function pddSignCron() {
 
     if (pddIsAuthFail(indexRes.json)) {
         pddAuthFailed = true;
-        pddNotify("拼多多 CK 已失效", "请打开拼多多 App 或百亿补贴会员打卡页一次，自动捕获新的 CK");
+        pddNotify("拼多多 登录已过期", "请打开拼多多 App 或百亿补贴会员打卡页一次，自动保存新凭据");
         return;
     }
     if (!indexRes.json || indexRes.json.success === false) {
@@ -477,7 +496,7 @@ async function pddSignCron() {
 
     if (pddIsAuthFail(signRes.json)) {
         pddAuthFailed = true;
-        pddNotify("拼多多 CK 已失效", "请打开拼多多 App 或百亿补贴会员打卡页一次，自动捕获新的 CK");
+        pddNotify("拼多多 登录已过期", "请打开拼多多 App 或百亿补贴会员打卡页一次，自动保存新凭据");
         return;
     }
     if (!signRes.json || signRes.json.success === false) {
@@ -873,9 +892,8 @@ if (__surgeMode() === "capture" && (__surgeHasRequest || __surgeHasResponse)) {
     if (__surgeCaptureEnabled() && __surgeHasRequest) {
         try { pddCaptureRequest($request); } catch (e) { pddLog("hook 异常：" + pddError(e)); }
     }
-    $done(__surgeHasResponse ? { body: $response.body } : {});
+    $done({});
 } else {
-    if (__surgeMode() === "capture") pddLog("手动运行无请求可捕获，改为执行打卡");
     pddCron().catch(e => {
         pddLog("cron 异常：" + pddError(e));
         pddNotify("打卡异常", pddError(e));

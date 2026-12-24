@@ -43,22 +43,41 @@ function __surgeCkNotify(state, saveFn, notifyFn, title, body) {
     try { saveFn(state); } catch (e) {}
     notifyFn(title, body);
 }
-// QX $task.fetch -> Surge $httpClient.get/post；透传 policy/timeout，其余 QX 专有 opts 丢弃。
-function __surgeFetch(opts) {
-    opts = opts || {};
-    const method = String(opts.method || "GET").toUpperCase();
-    const req = { url: opts.url, headers: opts.headers || {} };
-    if (opts.body !== undefined && opts.body !== null) req.body = opts.body;
-    if (opts.policy) req.policy = opts.policy;
-    if (opts.timeout) req.timeout = opts.timeout;
+// QX $task.fetch -> Surge $httpClient.get/post；透传策略、超时与重定向设置。
+function __surgeFetch(request) {
     return new Promise(function (resolve, reject) {
-        const cb = function (error, response, data) {
-            if (error) { reject(new Error(String(error))); return; }
-            const status = response ? (response.status || response.statusCode || 0) : 0;
-            resolve({ statusCode: status, status: status, headers: (response && response.headers) || {}, body: data || "" });
-        };
-        if (method === "GET") $httpClient.get(req, cb);
-        else $httpClient.post(req, cb);
+        const method = String(request.method || "GET").toLowerCase();
+        const opts = request.opts || {};
+        const req = { url: request.url, headers: {}, timeout: Number(request.timeout) || 15 };
+        // Surge 根据实际请求重新计算长度，避免重放过期的传输头。
+        for (const key of Object.keys(request.headers || {})) {
+            if (!/^(content-length|transfer-encoding|connection)$/i.test(key)) {
+                req.headers[key] = request.headers[key];
+            }
+        }
+        if (request.body != null) req.body = request.body;
+        if (typeof opts.redirection === "boolean") req["auto-redirect"] = opts.redirection;
+        const policy = request.policy || opts.policy;
+        if (policy) req.policy = /^(direct|reject)$/i.test(policy) ? policy.toUpperCase() : policy;
+
+        function fail(reason) {
+            const error = new Error(String((reason && reason.message) || reason));
+            error.error = error.message;
+            reject(error);
+        }
+        if (!/^(get|post|put|delete|head|patch|options)$/.test(method) || typeof $httpClient[method] !== "function") {
+            return fail("不支持的请求方法：" + method);
+        }
+        try {
+            $httpClient[method](req, function (error, response, data) {
+                if (error) return fail(error);
+                const status = Number(response && (response.status || response.statusCode));
+                if (!status) return fail("未收到 HTTP 状态码");
+                resolve({ status, statusCode: status, headers: response.headers || {}, body: data || "" });
+            });
+        } catch (error) {
+            fail(error);
+        }
     });
 }
 
@@ -173,9 +192,9 @@ function mdCaptureLogin() {
     if (isFinite(expRaw) && expRaw > 0) st.expireAt = expRaw > 1e12 ? expRaw : expRaw * 1000;
     st.updatedAt = Date.now();
     mdSave(st);
-    mdLog((token !== old ? (old ? "CK 已自动刷新" : "CK 获取成功") : "CK 已获取（未变化）") + "（" + token.length + " 位）");
-    if (token !== old && old) __surgeCkNotify(st, mdSave, mdNotify, "CK 已自动刷新", "登录态已更新，每日自动签到");
-    else __surgeCkNotify(st, mdSave, mdNotify, "CK 获取成功", "登录态已保存，每日自动签到");
+    mdLog((token !== old ? (old ? "登录凭据已更新" : "登录凭据已保存") : "登录凭据已保存（未变化）") + "（" + token.length + " 位）");
+    if (token !== old && old) __surgeCkNotify(st, mdSave, mdNotify, "登录凭据已更新", "之后将使用新凭据签到");
+    else __surgeCkNotify(st, mdSave, mdNotify, "登录凭据已保存", "之后将每天自动签到");
 }
 
 function mdCaptureRequest(req) {
@@ -186,8 +205,8 @@ function mdCaptureRequest(req) {
     if (!token || token.length < 16) return;
     const st = mdLoad();
     if (token === st.token) {
-        mdLog("CK 已获取（未变化）（" + token.length + " 位）");
-        __surgeCkNotify(st, mdSave, mdNotify, "CK 获取成功", "登录态已保存，每日自动签到");
+        mdLog("登录凭据已保存（未变化）（" + token.length + " 位）");
+        __surgeCkNotify(st, mdSave, mdNotify, "登录凭据已保存", "之后将每天自动签到");
         return;
     }
     const old = String(st.token || "");
@@ -195,9 +214,9 @@ function mdCaptureRequest(req) {
     st.updatedAt = Date.now();
     st.expireAt = 0;
     mdSave(st);
-    mdLog((old ? "CK 已自动刷新" : "CK 获取成功") + "（" + token.length + " 位）");
-    if (old) __surgeCkNotify(st, mdSave, mdNotify, "CK 已自动刷新", "登录态已更新，每日自动签到");
-    else __surgeCkNotify(st, mdSave, mdNotify, "CK 获取成功", "登录态已保存，每日自动签到");
+    mdLog((old ? "登录凭据已更新" : "登录凭据已保存") + "（" + token.length + " 位）");
+    if (old) __surgeCkNotify(st, mdSave, mdNotify, "登录凭据已更新", "之后将使用新凭据签到");
+    else __surgeCkNotify(st, mdSave, mdNotify, "登录凭据已保存", "之后将每天自动签到");
 }
 
 function mdPost(url, payload, st) {
@@ -321,7 +340,7 @@ async function mdRefreshToken(st) {
         if (isFinite(exp) && exp > 0) st.expireAt = exp > 1e12 ? exp : exp * 1000;
         st.updatedAt = Date.now();
         mdSave(st);
-        mdLog("CK 已自动刷新");
+        mdLog("登录凭据已更新");
         return true;
     } catch (e) {
         mdLog("CK 自动刷新失败：" + mdError(e));
@@ -338,7 +357,7 @@ function mdHandleExpired(st) {
 async function mdTask() {
     const st = mdLoad();
     if (!st.token) {
-        mdLog("未获取到 CK，等待小程序登录后自动捕获");
+        mdLog("尚未获取登录凭据，请打开美的服务小程序并登录");
         return;
     }
     const day = mdDateKey();
@@ -355,7 +374,7 @@ async function mdTask() {
         mdLog("initData HTTP=" + initRes.status + " body=" + String(initRes.body || "").slice(0, 200));
         if (mdAuthFail(initRes.json)) {
             if (attempt === 0 && await mdRefreshToken(st)) continue;
-            mdLog("CK 已失效，自动刷新不可用");
+            mdLog("登录已过期，自动刷新不可用");
             mdHandleExpired(st);
             return;
         }
@@ -365,7 +384,7 @@ async function mdTask() {
         }
         if (!mdParseInit(initRes.json).isLoad) {
             if (attempt === 0 && await mdRefreshToken(st)) continue;
-            mdLog("CK 已失效，自动刷新不可用");
+            mdLog("登录已过期，自动刷新不可用");
             mdHandleExpired(st);
             return;
         }
@@ -404,7 +423,7 @@ async function mdTask() {
                 return;
             }
         } else {
-            mdLog("CK 已失效，自动刷新不可用");
+            mdLog("登录已过期，自动刷新不可用");
             mdHandleExpired(st);
             return;
         }
@@ -416,7 +435,7 @@ async function mdTask() {
     const sd = signRes.json.data && typeof signRes.json.data === "object" ? signRes.json.data : {};
     if (sd.result !== true) {
         const tip = String(sd.tips || mdMsg(signRes.json) || "").trim();
-        mdNotify("今日未签到成功", tip ? "服务器返回：" + tip : "服务器未返回成功，请稍后再试");
+        mdNotify("签到未完成", tip ? "服务器返回：" + tip : "服务器未返回成功，请稍后再试");
         st.lastRunDate = day;
         st.lastResult = "fail";
         mdSave(st);
@@ -465,9 +484,8 @@ if (__surgeMode() === "capture" && (__surgeHasRequest || __surgeHasResponse)) {
             else mdCaptureRequest($request);
         } catch (e) { mdLog("CK 保存失败：" + mdError(e)); }
     }
-    $done(__surgeHasResponse ? { body: $response.body } : {});
+    $done({});
 } else {
-    if (__surgeMode() === "capture") mdLog("手动运行无请求可捕获，改为执行签到");
     mdTask().catch(e => {
         mdLog("任务异常：" + mdError(e));
         mdNotify("签到异常", mdError(e));

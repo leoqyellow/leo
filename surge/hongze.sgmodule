@@ -1,9 +1,9 @@
 #!name=洪泽论坛签到（多账号）
-#!desc=洪泽论坛每日签到（多账号），自动捕获账号凭证。先打开 App 进入「我的」页面完成捕获（多账号逐个登录各一次），之后每天按设定时间自动签到。需开启 MitM 并信任证书。
+#!desc=在洪泽论坛 App 打开「我的」。如有多个账号，请依次切换并打开该页，之后每天逐个签到。首次使用前，请开启 MitM 并信任证书。
 #!author=怎么肥事（Surge 适配：leoqyellow）
 #!homepage=https://github.com/leoqyellow/leo/tree/main/surge
 #!arguments=hour:1,minute:8,notify:1,capture:1
-#!arguments-desc=hour：每天签到的小时（0-23）。minute：每天签到的分钟（0-59）。notify：通知开关，1 开、0 关（关掉后签到成功/失败都不弹通知）。capture：获取 CK 开关，1 开、0 关（CK 已获取后可关掉，不再捕获/更新登录态）。
+#!arguments-desc=每天的运行时间由 hour（0–23 时）和 minute（0–59 分）设置。notify 控制通知，capture 控制是否从应用获取新凭据。1 开启，0 关闭。关闭 capture 后仍可使用已保存的凭据签到。
 
 [Script]
 洪泽论坛 CK 捕获 = type=http-request, pattern=^https:\/\/app\.hongze\.net\/mag\/user\/v1\/User\/getUserInfo, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/hongze.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}

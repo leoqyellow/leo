@@ -33,21 +33,40 @@ function __surgeNotify(title, subtitle, body, opts) {
         $notification.post(String(title || ""), String(subtitle || ""), String(body || ""));
     }
 }
-function __surgeFetch(opts) {
-    opts = opts || {};
+function __surgeFetch(request) {
     return new Promise(function (resolve, reject) {
-        const method = String(opts.method || "GET").toUpperCase();
-        const req = { url: opts.url, headers: opts.headers || {} };
-        if (opts.body !== undefined) req.body = opts.body;
-        if (opts.timeout !== undefined) req.timeout = opts.timeout;
-        const policy = opts.policy || (opts.opts && opts.opts.policy);
-        if (policy) req.policy = policy;
-        const fn = method === "POST" ? $httpClient.post : method === "GET" ? $httpClient.get : ($httpClient[method.toLowerCase()] || $httpClient.post);
-        fn(req, function (error, response, data) {
-            if (error) { reject(new Error(String((error && error.message) || error))); return; }
-            const status = response ? (response.status || response.statusCode || 0) : 0;
-            resolve({ statusCode: status, status: status, body: data || "", headers: (response && response.headers) || {} });
-        });
+        const method = String(request.method || "GET").toLowerCase();
+        const opts = request.opts || {};
+        const req = { url: request.url, headers: {}, timeout: Number(request.timeout) || 15 };
+        // Surge 根据实际请求重新计算长度，避免重放过期的传输头。
+        for (const key of Object.keys(request.headers || {})) {
+            if (!/^(content-length|transfer-encoding|connection)$/i.test(key)) {
+                req.headers[key] = request.headers[key];
+            }
+        }
+        if (request.body != null) req.body = request.body;
+        if (typeof opts.redirection === "boolean") req["auto-redirect"] = opts.redirection;
+        const policy = request.policy || opts.policy;
+        if (policy) req.policy = /^(direct|reject)$/i.test(policy) ? policy.toUpperCase() : policy;
+
+        function fail(reason) {
+            const error = new Error(String((reason && reason.message) || reason));
+            error.error = error.message;
+            reject(error);
+        }
+        if (!/^(get|post|put|delete|head|patch|options)$/.test(method) || typeof $httpClient[method] !== "function") {
+            return fail("不支持的请求方法：" + method);
+        }
+        try {
+            $httpClient[method](req, function (error, response, data) {
+                if (error) return fail(error);
+                const status = Number(response && (response.status || response.statusCode));
+                if (!status) return fail("未收到 HTTP 状态码");
+                resolve({ status, statusCode: status, headers: response.headers || {}, body: data || "" });
+            });
+        } catch (error) {
+            fail(error);
+        }
     });
 }
 function __surgeHasRequest() { return typeof $request !== "undefined" && !!$request; }
@@ -119,7 +138,7 @@ function wytcApplyToken(token, userCode, source) {
     st.updatedAt = now;
     wytcSave(st);
     wytcLog("CK 已" + (first ? "获取" : changed ? "更新" : "确认") + "（" + source + "）");
-    if (shouldNotify) wytcNotify(first ? "CK 获取成功" : changed ? "CK 已更新" : "CK 已确认", "登录凭证已自动保存，每日自动签到并进行积分任务");
+    if (shouldNotify) wytcNotify(first ? "登录凭据已保存" : changed ? "登录凭据已更新" : "已读取登录凭据", "之后将每天自动签到并进行积分任务");
     return true;
 }
 
@@ -225,7 +244,7 @@ async function wytcTask() {
     const state = wytcLoad();
     const token = String(state.token || "");
     if (!token) {
-        wytcNotify("尚未获取 CK", "请打开芜优停车小程序并进入一次，Surge 会自动捕获登录凭证");
+        wytcNotify("尚未获取登录凭据", "请打开芜优停车小程序并进入一次，Surge 会自动捕获登录凭证");
         return;
     }
 
@@ -381,19 +400,18 @@ if (__surgeIsCapture() && __surgeHasResponse()) {
     if (__surgeCaptureEnabled()) {
         try { wytcCaptureResponse($response); } catch (e) { wytcLog("CK 保存失败：" + wytcError(e)); }
     }
-    $done({ body: $response.body });
+    $done({});
 } else if (__surgeIsCapture() && __surgeHasRequest()) {
     if (__surgeCaptureEnabled()) {
         try { wytcCaptureRequest($request); } catch (e) { wytcLog("CK 保存失败：" + wytcError(e)); }
     }
     $done({});
 } else {
-    if (__surgeMode() === "capture") wytcLog("手动运行无请求可捕获，改为执行签到任务");
     wytcTask().catch(err => {
         const msg = wytcError(err);
         wytcLog("任务失败：" + msg);
         if (err && err.needLogin) {
-            wytcNotify("CK 已失效", "请打开芜优停车小程序重新进入一次，Surge 会自动更新 CK");
+            wytcNotify("登录已过期", "请打开芜优停车小程序重新进入一次，Surge 会自动更新登录凭据");
         } else {
             wytcNotify("任务失败", msg.slice(0, 120));
         }

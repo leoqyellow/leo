@@ -5,7 +5,7 @@
 原版：Quantumult X（https://github.com/ZenmoFeiShi/Qx）
 Surge 适配：leoqyellow
 
-说明：皖小能与芜湖充换电两个小程序自动签到（自动获取与刷新 CK）。分别打开两个小程序并登录进入一次完成凭证捕获，之后每天按设定时间自动签到。
+说明：皖小能与芜湖充换电两个小程序自动签到（自动获取与更新登录凭据）。分别打开两个小程序并登录进入一次完成凭证捕获，之后每天按设定时间自动签到。
 注：原版 QX task_local 的 require-devices 设备限制 Surge 无对应项，已去掉。
 
 安装同目录的模块即可；手动配置如下：
@@ -33,21 +33,40 @@ function __surgeNotify(title, subtitle, body, opts) {
         $notification.post(String(title || ""), String(subtitle || ""), String(body || ""));
     }
 }
-function __surgeFetch(opts) {
-    opts = opts || {};
+function __surgeFetch(request) {
     return new Promise(function (resolve, reject) {
-        const method = String(opts.method || "GET").toUpperCase();
-        const req = { url: opts.url, headers: opts.headers || {} };
-        if (opts.body !== undefined) req.body = opts.body;
-        if (opts.timeout !== undefined) req.timeout = opts.timeout;
-        const policy = opts.policy || (opts.opts && opts.opts.policy);
-        if (policy) req.policy = policy;
-        const fn = method === "POST" ? $httpClient.post : method === "GET" ? $httpClient.get : ($httpClient[method.toLowerCase()] || $httpClient.post);
-        fn(req, function (error, response, data) {
-            if (error) { reject(new Error(String((error && error.message) || error))); return; }
-            const status = response ? (response.status || response.statusCode || 0) : 0;
-            resolve({ statusCode: status, status: status, body: data || "", headers: (response && response.headers) || {} });
-        });
+        const method = String(request.method || "GET").toLowerCase();
+        const opts = request.opts || {};
+        const req = { url: request.url, headers: {}, timeout: Number(request.timeout) || 15 };
+        // Surge 根据实际请求重新计算长度，避免重放过期的传输头。
+        for (const key of Object.keys(request.headers || {})) {
+            if (!/^(content-length|transfer-encoding|connection)$/i.test(key)) {
+                req.headers[key] = request.headers[key];
+            }
+        }
+        if (request.body != null) req.body = request.body;
+        if (typeof opts.redirection === "boolean") req["auto-redirect"] = opts.redirection;
+        const policy = request.policy || opts.policy;
+        if (policy) req.policy = /^(direct|reject)$/i.test(policy) ? policy.toUpperCase() : policy;
+
+        function fail(reason) {
+            const error = new Error(String((reason && reason.message) || reason));
+            error.error = error.message;
+            reject(error);
+        }
+        if (!/^(get|post|put|delete|head|patch|options)$/.test(method) || typeof $httpClient[method] !== "function") {
+            return fail("不支持的请求方法：" + method);
+        }
+        try {
+            $httpClient[method](req, function (error, response, data) {
+                if (error) return fail(error);
+                const status = Number(response && (response.status || response.statusCode));
+                if (!status) return fail("未收到 HTTP 状态码");
+                resolve({ status, statusCode: status, headers: response.headers || {}, body: data || "" });
+            });
+        } catch (error) {
+            fail(error);
+        }
     });
 }
 function __surgeHasRequest() { return typeof $request !== "undefined" && !!$request; }
@@ -563,7 +582,7 @@ async function wxnEnsureAppAuth(state, profile) {
 async function wxnRefresh(state, profile) {
     const p = profile || WXN_PROFILES.whchd;
     if (!state.rt) throw new Error("缺少 refreshToken");
-    wxnLog(p, "开始刷新 CK");
+    wxnLog(p, "开始更新登录凭据");
     const params = { grantType: "refresh_token", refreshToken: state.rt, tenantId: "000000", scope: "all" };
     const res = await wxnApi(state, p, p.routeBase + "/auth/token", params, { tenant: true, baseAuth: false, basicAuth: true });
     if (!wxnApiOk(res) || !res.inner.data || !res.inner.data.access_token) throw new Error(wxnErrMsg(res));
@@ -578,7 +597,7 @@ async function wxnApiAuth(state, profile, routePath, params) {
     const p = profile || WXN_PROFILES.whchd;
     let res = await wxnApi(state, p, routePath, params, { baseAuth: true });
     if (!wxnApiOk(res) && wxnAuthFailed(res) && state.rt) {
-        wxnLog(p, "登录态失效，自动刷新 CK 后重试");
+        wxnLog(p, "登录态失效，自动更新登录凭据后重试");
         await wxnRefresh(state, p);
         res = await wxnApi(state, p, routePath, params, { baseAuth: true });
     }
@@ -591,7 +610,7 @@ async function wxnTaskProfile(profile) {
     const state = wxnLoad(p);
     if (!state.ck && !state.rt) {
         wxnLog(p, "未找到登录态");
-        wxnNotify(p, "未获取登录态", "请打开「" + p.name + "」小程序一次，登录后会自动保存 CK");
+        wxnNotify(p, "尚未获取登录凭据", "请打开「" + p.name + "」小程序一次，登录后会自动保存登录凭据");
         return;
     }
     if (p.needsAppAuth) {
@@ -684,8 +703,8 @@ function wxnCaptureRequest() {
     if (shouldNotify) state.ckNotifyAt = now;
     wxnSave(profile, state);
     if (shouldNotify) {
-        wxnLog(profile, first ? "首次获取 CK 成功" : ckChanged ? "CK 已更新" : "CK 已确认");
-        wxnNotify(profile, first ? "CK 已获取" : ckChanged ? "CK 已更新" : "CK 已确认", "登录态已自动保存，每日自动签到");
+        wxnLog(profile, first ? "首次获取 CK 成功" : ckChanged ? "登录凭据已更新" : "已读取登录凭据");
+        wxnNotify(profile, first ? "登录凭据已保存" : ckChanged ? "登录凭据已更新" : "已读取登录凭据", "之后将每天自动签到");
     } else {
         wxnLog(profile, "CK/设备信息已更新（静默）");
     }
@@ -738,9 +757,9 @@ function wxnCaptureResponse() {
     if (shouldNotify) state.ckNotifyAt = now;
     if (tokenChanged || authChanged || firstCk || shouldNotify) wxnSave(profile, state);
     if (shouldNotify) {
-        const title = firstCk ? "CK 已获取" : (tokenChanged || authChanged) ? "CK 已更新" : "CK 已确认";
+        const title = firstCk ? "登录凭据已保存" : (tokenChanged || authChanged) ? "登录凭据已更新" : "已读取登录凭据";
         wxnLog(profile, firstCk ? "首次获取 CK 成功" : title);
-        wxnNotify(profile, title, (state.user ? state.user + "\n" : "") + "登录态已自动保存，每日自动签到");
+        wxnNotify(profile, title, (state.user ? state.user + "\n" : "") + "之后将每天自动签到");
     } else if (tokenChanged) {
         wxnLog(profile, "登录态已更新（静默）");
     } else if (authChanged) {
@@ -759,6 +778,5 @@ if (__surgeIsCapture() && __surgeHasResponse()) {
     }
     $done({});
 } else {
-    if (__surgeMode() === "capture") console.log("[皖小能/芜湖充换电] 手动运行无请求可捕获，改为执行签到任务");
     wxnTaskRun().catch(e => wxnNotify(WXN_PROFILES.wxnm, "任务异常", wxnError(e))).then(() => $done(), () => $done());
 }

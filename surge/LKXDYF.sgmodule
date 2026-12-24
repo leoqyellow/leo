@@ -1,9 +1,9 @@
 #!name=老百姓大药房 签到
-#!desc=老百姓大药房小程序签到。先手动签到一次触发请求完成参数捕获，之后每天按设定时间自动签到。需开启 MitM 并信任证书。
+#!desc=在老百姓大药房小程序手动签到一次，保存签到参数。之后每天自动签到。首次使用前，请开启 MitM 并信任证书。
 #!author=怎么肥事（Surge 适配：leoqyellow）
 #!homepage=https://github.com/leoqyellow/leo/tree/main/surge
 #!arguments=hour:0,minute:1,notify:1,capture:1
-#!arguments-desc=hour：每天签到的小时（0-23）。minute：每天签到的分钟（0-59）。notify：通知开关，1 开、0 关（关掉后签到成功/失败都不弹通知）。capture：获取 CK 开关，1 开、0 关（CK 已获取后可关掉，不再捕获/更新登录态）。
+#!arguments-desc=每天的运行时间由 hour（0–23 时）和 minute（0–59 分）设置。notify 控制通知，capture 控制是否从应用获取新凭据。1 开启，0 关闭。关闭 capture 后仍可使用已保存的凭据签到。
 
 [Script]
 老百姓大药房 CK 捕获 = type=http-request, pattern=^https:\/\/mall\.lbxcn\.com\/mall\/scc-point-member\/crm-api\/bonus\/sign-in, requires-body={{{capture}}}, max-size=1048576, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/LKXDYF.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}

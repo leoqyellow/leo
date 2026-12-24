@@ -5,7 +5,7 @@ PingMe 每日签到与视频奖励（Surge 版）
 原版：Quantumult X（https://github.com/ZenmoFeiShi/Qx）
 Surge 适配：leoqyellow
 说明：打开 PingMe「我的」页，等待余额加载完成即可捕获账号参数（邀请码由 getInviteCode 响应捕获），之后每天按设定时间自动签到并领取 5 次视频奖励（每次间隔 30 秒，任务较长）。需开启 MitM 并信任证书。
-注：原版 QX task_local 的 require-devices 设备绑定与 opts.hints/redirection 在 Surge 无对应项，已丢弃；policy 仍透传给 Surge $httpClient（direct 转为 DIRECT），自定义策略可通过持久化键 pingme_qx_policy 或 argument policy= 指定，模块未暴露该参数。
+注：原版 QX task_local 的 require-devices 设备绑定与 opts.hints 在 Surge 无对应项，已丢弃；policy 仍透传给 Surge $httpClient（direct 转为 DIRECT），自定义策略可通过持久化键 pingme_qx_policy 或 argument policy= 指定，模块未暴露该参数。
 
 安装同目录的 pingme.sgmodule 即可；手动配置如下：
 
@@ -38,28 +38,40 @@ function surgeNotify(title, subtitle, body, opts) {
   else $notification.post(title, subtitle || "", body || "");
 }
 function surgeFetch(request) {
-  return new Promise(function (resolve, reject) {
-    const method = String(request.method || "GET").toUpperCase();
-    const options = { url: request.url, headers: request.headers || {} };
-    if (request.body !== undefined) options.body = request.body;
-    // QX opts：policy 透传给 Surge $httpClient（direct/reject 转 Surge 大写写法）；
-    // hints/redirection 等 QX 专有 opts 无 Surge 对应项，丢弃。
-    let policy = request.policy || (request.opts && request.opts.policy) || "";
-    if (/^direct$/i.test(policy)) policy = "DIRECT";
-    else if (/^reject$/i.test(policy)) policy = "REJECT";
-    if (policy) options.policy = policy;
-    const cb = function (error, response, data) {
-      if (error) { reject({ error: String(error) }); return; }
-      resolve({
-        statusCode: response ? (response.status || response.statusCode || 0) : 0,
-        headers: response ? (response.headers || {}) : {},
-        body: data || ""
-      });
-    };
-    const fn = $httpClient[method.toLowerCase()];
-    if (typeof fn === "function") fn(options, cb);
-    else reject({ error: "不支持的请求方法：" + method });
-  });
+    return new Promise(function (resolve, reject) {
+        const method = String(request.method || "GET").toLowerCase();
+        const opts = request.opts || {};
+        const req = { url: request.url, headers: {}, timeout: Number(request.timeout) || 15 };
+        // Surge 根据实际请求重新计算长度，避免重放过期的传输头。
+        for (const key of Object.keys(request.headers || {})) {
+            if (!/^(content-length|transfer-encoding|connection)$/i.test(key)) {
+                req.headers[key] = request.headers[key];
+            }
+        }
+        if (request.body != null) req.body = request.body;
+        if (typeof opts.redirection === "boolean") req["auto-redirect"] = opts.redirection;
+        const policy = request.policy || opts.policy;
+        if (policy) req.policy = /^(direct|reject)$/i.test(policy) ? policy.toUpperCase() : policy;
+
+        function fail(reason) {
+            const error = new Error(String((reason && reason.message) || reason));
+            error.error = error.message;
+            reject(error);
+        }
+        if (!/^(get|post|put|delete|head|patch|options)$/.test(method) || typeof $httpClient[method] !== "function") {
+            return fail("不支持的请求方法：" + method);
+        }
+        try {
+            $httpClient[method](req, function (error, response, data) {
+                if (error) return fail(error);
+                const status = Number(response && (response.status || response.statusCode));
+                if (!status) return fail("未收到 HTTP 状态码");
+                resolve({ status, statusCode: status, headers: response.headers || {}, body: data || "" });
+            });
+        } catch (error) {
+            fail(error);
+        }
+    });
 }
 // CK 捕获通知：每次捕获都通知，同一脚本 60 秒内只弹一次，避免刷屏
 function surgeCkDue(lastAt) {
@@ -294,7 +306,7 @@ async function pmExecute(id, account, store) {
 async function pmTask() {
   const store = pmLoad();
   const ids = Object.keys(store);
-  if (!ids.length) { pmNotify('需要重新获取 CK', '打开「我的」页，等待余额加载完成'); return; }
+  if (!ids.length) { pmNotify('尚未获取登录凭据', '打开「我的」页，等待余额加载完成'); return; }
   const output = [];
   for (let i = 0; i < ids.length; i++) {
     const account = store[ids[i]];
@@ -345,11 +357,10 @@ if (surgeMode === 'capture' && (surgeHasRequest || surgeHasResponse) && !surgeCa
     const ckDue = surgeCkDue($persistentStore.read(PM_STORE + '_ck_notify_at'));
     if (ckDue) {
       $persistentStore.write(String(Date.now()), PM_STORE + '_ck_notify_at');
-      pmNotify('CK 已获取', `${account.label}\n账号数：${Object.keys(store).length}`);
-    } else console.log(`[PingMe] CK 已更新（通知节流中）：${account.label}`);
-  } catch (e) { pmNotify('CK 获取失败', pmError(e)); }
+      pmNotify('登录凭据已保存', `${account.label}\n账号数：${Object.keys(store).length}`);
+    } else console.log(`[PingMe] 登录凭据已更新（通知节流中）：${account.label}`);
+  } catch (e) { pmNotify('获取登录凭据失败', pmError(e)); }
   $done({});
 } else {
-  if (surgeMode === 'capture') console.log('[PingMe] 手动运行无请求可捕获，改为执行签到');
   pmTask().catch(e => pmNotify('任务异常', pmError(e))).then(() => $done(), () => $done());
 }

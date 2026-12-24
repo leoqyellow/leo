@@ -265,21 +265,44 @@ function cmccCaptureNotify(detail) {
     if (st.ckNotifyAt && now - Number(st.ckNotifyAt) < 60000) return;
     st.ckNotifyAt = now;
     cmccSave(st);
-    cmccNotify("CK 已获取", detail || "之后会自动签到，也可先手动运行任务「中国移动签到」");
+    cmccNotify("登录凭据已保存", detail || "之后会自动签到，也可先手动运行任务「中国移动签到」");
 }
 
 
-function cmccFetch(opts) {
+function cmccFetch(request) {
     return new Promise(function (resolve, reject) {
-        var method = String((opts && opts.method) || "GET").toUpperCase();
-        var req = { url: opts.url, headers: opts.headers || {} };
-        if (opts.body !== undefined) req.body = opts.body;
-        if (opts.policy) req.policy = opts.policy;
-        var fn = method === "POST" ? $httpClient.post : $httpClient.get;
-        fn(req, function (error, response, data) {
-            if (error) { reject(new Error(String((error && error.message) || error))); return; }
-            resolve({ statusCode: response ? (response.status || response.statusCode || 0) : 0, headers: (response && response.headers) || {}, body: data || "" });
-        });
+        const method = String(request.method || "GET").toLowerCase();
+        const opts = request.opts || {};
+        const req = { url: request.url, headers: {}, timeout: Number(request.timeout) || 15 };
+        // Surge 根据实际请求重新计算长度，避免重放过期的传输头。
+        for (const key of Object.keys(request.headers || {})) {
+            if (!/^(content-length|transfer-encoding|connection)$/i.test(key)) {
+                req.headers[key] = request.headers[key];
+            }
+        }
+        if (request.body != null) req.body = request.body;
+        if (typeof opts.redirection === "boolean") req["auto-redirect"] = opts.redirection;
+        const policy = request.policy || opts.policy;
+        if (policy) req.policy = /^(direct|reject)$/i.test(policy) ? policy.toUpperCase() : policy;
+
+        function fail(reason) {
+            const error = new Error(String((reason && reason.message) || reason));
+            error.error = error.message;
+            reject(error);
+        }
+        if (!/^(get|post|put|delete|head|patch|options)$/.test(method) || typeof $httpClient[method] !== "function") {
+            return fail("不支持的请求方法：" + method);
+        }
+        try {
+            $httpClient[method](req, function (error, response, data) {
+                if (error) return fail(error);
+                const status = Number(response && (response.status || response.statusCode));
+                if (!status) return fail("未收到 HTTP 状态码");
+                resolve({ status, statusCode: status, headers: response.headers || {}, body: data || "" });
+            });
+        } catch (error) {
+            fail(error);
+        }
     });
 }
 
@@ -424,7 +447,7 @@ function cmccOnRequestHeader() {
             var ref = cmccHeader(headers, "referer");
             if (/\/qwhdmark\//.test(ref)) patch.referer = ref;
             cmccUpdate(patch);
-            cmccCaptureNotify("活动 CK 已获取");
+            cmccCaptureNotify("签到页面的凭据已保存");
         }
         cmccLearnParams(url, cmccHeader(headers, "referer"));
     }
@@ -453,7 +476,7 @@ function cmccOnRequestBody() {
         if (ua) patch.h5Ua = ua;
         cmccUpdate(patch);
         cmccLearnParams(url, cmccHeader(headers, "referer"));
-        if (patch.appToken || patch.base) cmccCaptureNotify("App CK 已保存，之后可自动签到");
+        if (patch.appToken || patch.base) cmccCaptureNotify("已保存 App 登录信息");
         return;
     }
     if (/\/biz-orange\/LN\/.+\/autoLogin/i.test(url)) {
@@ -467,7 +490,7 @@ function cmccOnRequestBody() {
         if (ua2) p.tplUa = ua2;
         if (tpl.tel) p.phone = String(tpl.tel);
         cmccUpdate(p);
-        cmccCaptureNotify("自动登录模板已保存，可自动刷新 CK");
+        cmccCaptureNotify("自动登录模板已保存，可自动更新登录凭据");
     }
 }
 
@@ -484,7 +507,7 @@ function cmccOnResponse() {
         var reqUrl = (typeof $request !== "undefined" && $request && $request.url) || "";
         if (/\/qwhdmark\//.test(reqUrl)) patch.referer = reqUrl;
         cmccUpdate(patch);
-        cmccCaptureNotify("活动 CK 已获取");
+        cmccCaptureNotify("签到页面的凭据已保存");
     }
     if (typeof body !== "string" || !body.length) return;
     var obj = null;
@@ -510,7 +533,7 @@ function cmccOnResponse() {
             var okPatch = { appToken: at, appTokenAt: Date.now() };
             if (d.rspBody && /^1\d{10}$/.test(String(d.rspBody.userName || ""))) okPatch.phone = String(d.rspBody.userName);
             cmccUpdate(okPatch);
-            cmccCaptureNotify("App CK 已获取");
+            cmccCaptureNotify("已保存 App 登录信息");
         }
     }
 }
@@ -604,7 +627,7 @@ async function cmccPostLogin(st, lp, kind, value) {
 async function cmccMint(st) {
     var now = Date.now();
     if (!cmccMintAllowed(st)) throw new Error("缺少可用的自动登录模板，请冷启动中国移动 App 一次");
-    if (st.blockedUntil && Number(st.blockedUntil) > now) throw new Error("登录风控静默中，暂不自动刷新 CK");
+    if (st.blockedUntil && Number(st.blockedUntil) > now) throw new Error("登录风控静默中，暂不自动更新登录凭据");
     if (st.mintAt && now - Number(st.mintAt) < 10 * 60 * 1000) throw new Error("距上次自动刷新不足 10 分钟");
     var url = st.tplUrl || "https://client.app.coc.10086.cn/biz-orange/LN/uamrandcodelogin/autoLogin";
     var plain = String(st.tpl || "");
@@ -791,7 +814,7 @@ async function cmccTask() {
     var st = cmccLoad();
     cmccEnsureBase(st);
     if (!cmccStoredSession(st) && !st.jwt && !st.appToken && !st.tpl) {
-        cmccNotify("尚未获取 CK", "请打开中国移动 App → 我的 → 签到有礼，进入签到页一次后自动获取");
+        cmccNotify("尚未获取登录凭据", "请打开中国移动 App → 我的 → 签到有礼，进入签到页一次后自动获取");
         return;
     }
     var today = cmccToday();
@@ -818,7 +841,7 @@ async function cmccTask() {
     if (stResp && stResp.code === "__ERR__") throw new Error("查询签到状态失败：" + cmccMarkError(stResp));
     if (!stResp || stResp.code !== "SUCCESS") {
         if (!refreshed) {
-            cmccLog("现有 CK 失效，刷新 CK 后重试");
+            cmccLog("现有 CK 失效，更新登录凭据后重试");
             await refresh();
             stResp = await status();
         }
@@ -841,7 +864,7 @@ async function cmccTask() {
                     throw new Error("签到失败：" + cmccMarkError(mark));
                 }
             } else if (!refreshed && probe && probe.code !== "__ERR__") {
-                cmccLog("签到失败且 CK 失效，刷新 CK 后重试");
+                cmccLog("签到失败且 CK 失效，更新登录凭据后重试");
                 await refresh();
                 var chk = await cmccSafeMark(st, session, "mark31/markstatus", {});
                 if (chk && chk.code === "SUCCESS") {
@@ -919,12 +942,11 @@ if (cmccMode() === "capture" && CMCC_HAS_CAPTURE) {
     }
     $done({});
 } else {
-    if (cmccMode() === "capture") cmccLog("手动运行无请求可捕获，改为执行签到");
     cmccTask().catch(function (err) {
         var msg = cmccError(err);
         cmccLog("任务失败：" + msg);
         if (/CK|登录|会话|sid|风控|模板|App/.test(msg)) {
-            cmccNotify("CK 已失效，请重新获取", msg + "\n请打开中国移动 App → 我的 → 签到有礼 进入签到页一次");
+            cmccNotify("登录已过期", msg + "\n请打开中国移动 App → 我的 → 签到有礼 进入签到页一次");
         } else {
             cmccNotify("签到失败", msg.slice(0, 160));
         }

@@ -33,21 +33,40 @@ function __surgeNotify(title, subtitle, body, opts) {
         $notification.post(String(title || ""), String(subtitle || ""), String(body || ""));
     }
 }
-function __surgeFetch(opts) {
-    opts = opts || {};
+function __surgeFetch(request) {
     return new Promise(function (resolve, reject) {
-        const method = String(opts.method || "GET").toUpperCase();
-        const req = { url: opts.url, headers: opts.headers || {} };
-        if (opts.body !== undefined) req.body = opts.body;
-        if (opts.timeout !== undefined) req.timeout = opts.timeout;
-        const policy = opts.policy || (opts.opts && opts.opts.policy);
-        if (policy) req.policy = policy;
-        const fn = method === "POST" ? $httpClient.post : method === "GET" ? $httpClient.get : ($httpClient[method.toLowerCase()] || $httpClient.post);
-        fn(req, function (error, response, data) {
-            if (error) { reject(new Error(String((error && error.message) || error))); return; }
-            const status = response ? (response.status || response.statusCode || 0) : 0;
-            resolve({ statusCode: status, status: status, body: data || "", headers: (response && response.headers) || {} });
-        });
+        const method = String(request.method || "GET").toLowerCase();
+        const opts = request.opts || {};
+        const req = { url: request.url, headers: {}, timeout: Number(request.timeout) || 15 };
+        // Surge 根据实际请求重新计算长度，避免重放过期的传输头。
+        for (const key of Object.keys(request.headers || {})) {
+            if (!/^(content-length|transfer-encoding|connection)$/i.test(key)) {
+                req.headers[key] = request.headers[key];
+            }
+        }
+        if (request.body != null) req.body = request.body;
+        if (typeof opts.redirection === "boolean") req["auto-redirect"] = opts.redirection;
+        const policy = request.policy || opts.policy;
+        if (policy) req.policy = /^(direct|reject)$/i.test(policy) ? policy.toUpperCase() : policy;
+
+        function fail(reason) {
+            const error = new Error(String((reason && reason.message) || reason));
+            error.error = error.message;
+            reject(error);
+        }
+        if (!/^(get|post|put|delete|head|patch|options)$/.test(method) || typeof $httpClient[method] !== "function") {
+            return fail("不支持的请求方法：" + method);
+        }
+        try {
+            $httpClient[method](req, function (error, response, data) {
+                if (error) return fail(error);
+                const status = Number(response && (response.status || response.statusCode));
+                if (!status) return fail("未收到 HTTP 状态码");
+                resolve({ status, statusCode: status, headers: response.headers || {}, body: data || "" });
+            });
+        } catch (error) {
+            fail(error);
+        }
     });
 }
 function __surgeHasRequest() { return typeof $request !== "undefined" && !!$request; }
@@ -128,7 +147,7 @@ if (__surgeIsCapture()) {
       const now = Date.now();
       const lastNotice = Number($persistentStore.read(NIO_AUTH + "_ck_notify_at") || 0);
       if (changed || now - lastNotice >= 60000) {
-        __surgeNotify(NIO_NAME, changed ? "凭据获取成功" : "凭据已确认", "已保存 Authorization，可执行自动任务");
+        __surgeNotify(NIO_NAME, changed ? "登录凭据已保存" : "凭据已确认", "之后将每天签到并执行商城任务");
         $persistentStore.write(String(now), NIO_AUTH + "_ck_notify_at");
       }
     }
@@ -138,7 +157,6 @@ if (__surgeIsCapture()) {
   $done({});
   }
 } else {
-  if (__surgeMode() === "capture") console.log("[蔚来] 手动运行无请求可捕获，改为执行签到任务");
   (async () => {
     const auth = $persistentStore.read(NIO_AUTH) || "";
     const ua = $persistentStore.read(NIO_UA) || "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 NIOAppCN/6.11.1";

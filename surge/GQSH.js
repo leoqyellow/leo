@@ -6,7 +6,7 @@
 Surge 适配：leoqyellow
 
 说明：锅圈食汇小程序签到与积分任务。打开锅圈小程序的会员或任务中心，进入签到/任务页面一次完成凭证捕获，之后每天按设定时间自动签到并做可领取任务。
-注：原版 QX 请求的 hints/redirection 选项 Surge 无对应项，已去掉（重定向走 Surge 默认行为）。
+注：原版 QX 请求的 hints 选项 Surge 无对应项，已去掉（重定向走 Surge 默认行为）。
 
 安装同目录的模块即可；手动配置如下：
 
@@ -32,21 +32,40 @@ function __surgeNotify(title, subtitle, body, opts) {
         $notification.post(String(title || ""), String(subtitle || ""), String(body || ""));
     }
 }
-function __surgeFetch(opts) {
-    opts = opts || {};
+function __surgeFetch(request) {
     return new Promise(function (resolve, reject) {
-        const method = String(opts.method || "GET").toUpperCase();
-        const req = { url: opts.url, headers: opts.headers || {} };
-        if (opts.body !== undefined) req.body = opts.body;
-        if (opts.timeout !== undefined) req.timeout = opts.timeout;
-        const policy = opts.policy || (opts.opts && opts.opts.policy);
-        if (policy) req.policy = policy;
-        const fn = method === "POST" ? $httpClient.post : method === "GET" ? $httpClient.get : ($httpClient[method.toLowerCase()] || $httpClient.post);
-        fn(req, function (error, response, data) {
-            if (error) { reject(new Error(String((error && error.message) || error))); return; }
-            const status = response ? (response.status || response.statusCode || 0) : 0;
-            resolve({ statusCode: status, status: status, body: data || "", headers: (response && response.headers) || {} });
-        });
+        const method = String(request.method || "GET").toLowerCase();
+        const opts = request.opts || {};
+        const req = { url: request.url, headers: {}, timeout: Number(request.timeout) || 15 };
+        // Surge 根据实际请求重新计算长度，避免重放过期的传输头。
+        for (const key of Object.keys(request.headers || {})) {
+            if (!/^(content-length|transfer-encoding|connection)$/i.test(key)) {
+                req.headers[key] = request.headers[key];
+            }
+        }
+        if (request.body != null) req.body = request.body;
+        if (typeof opts.redirection === "boolean") req["auto-redirect"] = opts.redirection;
+        const policy = request.policy || opts.policy;
+        if (policy) req.policy = /^(direct|reject)$/i.test(policy) ? policy.toUpperCase() : policy;
+
+        function fail(reason) {
+            const error = new Error(String((reason && reason.message) || reason));
+            error.error = error.message;
+            reject(error);
+        }
+        if (!/^(get|post|put|delete|head|patch|options)$/.test(method) || typeof $httpClient[method] !== "function") {
+            return fail("不支持的请求方法：" + method);
+        }
+        try {
+            $httpClient[method](req, function (error, response, data) {
+                if (error) return fail(error);
+                const status = Number(response && (response.status || response.statusCode));
+                if (!status) return fail("未收到 HTTP 状态码");
+                resolve({ status, statusCode: status, headers: response.headers || {}, body: data || "" });
+            });
+        } catch (error) {
+            fail(error);
+        }
     });
 }
 function __surgeHasRequest() { return typeof $request !== "undefined" && !!$request; }
@@ -96,7 +115,7 @@ function gqCapture() {
     const lastNotice = Number($persistentStore.read("gqsh_ck_notice_at") || 0);
     if (raw !== oldRaw) $persistentStore.write(raw, GQ_STORE);
     if (changed || Date.now() - lastNotice > 60000) {
-      __surgeNotify("锅圈积分", changed ? "登录凭证已保存" : "登录凭证已确认", "CK 已保存，可手动运行或等待每日自动任务");
+      __surgeNotify("锅圈积分", changed ? "登录凭证已保存" : "登录凭证已确认", "可立即手动签到，也可等待定时任务");
       $persistentStore.write(String(Date.now()), "gqsh_ck_notice_at");
     }
   } catch (e) { console.log("锅圈凭证保存失败：" + e.message); }
@@ -276,7 +295,6 @@ function gqMain() {
     if (!__surgeCaptureEnabled()) { $done({}); return; }
     return gqCapture();
   }
-  if (__surgeMode() === "capture") console.log("[锅圈食汇] 手动运行无请求可捕获，改为执行签到任务");
   gqRun().catch(function(e) {
     const relogin = e && (e.code === 401 || e.code === 3010089);
     __surgeNotify("锅圈积分任务失败", relogin ? "登录已失效" : "运行异常", relogin ? "请打开锅圈小程序重新保存凭证" : String(e && e.message || e));
