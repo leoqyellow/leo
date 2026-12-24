@@ -448,6 +448,10 @@ function teldCityOf() {
 }
 
 function teldCapture() {
+    if (typeof $request === "undefined" || !$request) {
+        teldLog("捕获脚本需由小程序请求触发，手动运行无法获取 CK");
+        return;
+    }
     const ck = teldHeader($request.headers, "Cookie");
     if (!ck) return;
     const map = {};
