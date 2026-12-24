@@ -36,28 +36,40 @@ function surgeNotify(title, subtitle, body, opts) {
   else $notification.post(title, subtitle || "", body || "");
 }
 function surgeFetch(request) {
-  return new Promise(function (resolve, reject) {
-    const method = String(request.method || "GET").toUpperCase();
-    const options = { url: request.url, headers: request.headers || {} };
-    if (request.body !== undefined) options.body = request.body;
-    // QX opts：policy 透传给 Surge $httpClient（direct/reject 转 Surge 大写写法）；
-    // hints/redirection 等 QX 专有 opts 无 Surge 对应项，丢弃。
-    let policy = request.policy || (request.opts && request.opts.policy) || "";
-    if (/^direct$/i.test(policy)) policy = "DIRECT";
-    else if (/^reject$/i.test(policy)) policy = "REJECT";
-    if (policy) options.policy = policy;
-    const cb = function (error, response, data) {
-      if (error) { reject({ error: String(error) }); return; }
-      resolve({
-        statusCode: response ? (response.status || response.statusCode || 0) : 0,
-        headers: response ? (response.headers || {}) : {},
-        body: data || ""
-      });
-    };
-    const fn = $httpClient[method.toLowerCase()];
-    if (typeof fn === "function") fn(options, cb);
-    else reject({ error: "不支持的请求方法：" + method });
-  });
+    return new Promise(function (resolve, reject) {
+        const method = String(request.method || "GET").toLowerCase();
+        const opts = request.opts || {};
+        const req = { url: request.url, headers: {}, timeout: Number(request.timeout) || 15 };
+        // Surge 根据实际请求重新计算长度，避免重放过期的传输头。
+        for (const key of Object.keys(request.headers || {})) {
+            if (!/^(content-length|transfer-encoding|connection)$/i.test(key)) {
+                req.headers[key] = request.headers[key];
+            }
+        }
+        if (request.body != null) req.body = request.body;
+        if (typeof opts.redirection === "boolean") req["auto-redirect"] = opts.redirection;
+        const policy = request.policy || opts.policy;
+        if (policy) req.policy = /^(direct|reject)$/i.test(policy) ? policy.toUpperCase() : policy;
+
+        function fail(reason) {
+            const error = new Error(String((reason && reason.message) || reason));
+            error.error = error.message;
+            reject(error);
+        }
+        if (!/^(get|post|put|delete|head|patch|options)$/.test(method) || typeof $httpClient[method] !== "function") {
+            return fail("不支持的请求方法：" + method);
+        }
+        try {
+            $httpClient[method](req, function (error, response, data) {
+                if (error) return fail(error);
+                const status = Number(response && (response.status || response.statusCode));
+                if (!status) return fail("未收到 HTTP 状态码");
+                resolve({ status, statusCode: status, headers: response.headers || {}, body: data || "" });
+            });
+        } catch (error) {
+            fail(error);
+        }
+    });
 }
 // CK 捕获通知：每次捕获都通知，同一脚本 60 秒内只弹一次，避免刷屏
 function surgeCkDue(lastAt) {
@@ -86,13 +98,9 @@ const NEED_KEYS = [
 
 function pickNeedHeaders(src = {}) {
   const dst = {};
-  const get = (name) =>
-    src[name] ??
-    src[name.toLowerCase()] ??
-    src[name.toUpperCase()];
-  for (const k of NEED_KEYS) {
-    const v = get(k);
-    if (v !== undefined) dst[k] = v;
+  for (const key of Object.keys(src)) {
+    const name = NEED_KEYS.find(item => item.toLowerCase() === key.toLowerCase());
+    if (name) dst[name] = src[key];
   }
   return dst;
 }
@@ -104,9 +112,8 @@ if (isGetHeader && !surgeCaptureEnabled) {
   const allHeaders = $request.headers || {};
   const picked = pickNeedHeaders(allHeaders);
 
-  if (!picked || Object.keys(picked).length === 0) {
-    console.log("[NS] picked headers empty:", JSON.stringify(allHeaders));
-    surgeNotify("NS Headers 获取失败", "", "未获取到指定请求头，请重新再试一次。");
+  if (!String(picked.Cookie || "").trim()) {
+    // 未登录的请求不能覆盖已保存的会话。
     $done({});
   } else {
     let prevPicked = {};
@@ -114,7 +121,6 @@ if (isGetHeader && !surgeCaptureEnabled) {
     const ckDue = surgeCkDue(prevPicked.ckNotifyAt);
     picked.ckNotifyAt = ckDue ? Date.now() : (prevPicked.ckNotifyAt || 0);
     const ok = $persistentStore.write(JSON.stringify(picked), NS_HEADER_KEY);
-    console.log("[NS] saved picked headers:", JSON.stringify(picked));
     if (ok) {
       if (ckDue) surgeNotify("NS Headers 获取成功", "", "指定请求头已持久化保存。");
     } else {
@@ -135,8 +141,9 @@ if (isGetHeader && !surgeCaptureEnabled) {
   let savedHeaders = {};
   try {
     savedHeaders = JSON.parse(raw) || {};
+    if (!savedHeaders.Cookie) throw new Error("缺少 Cookie");
   } catch (e) {
-    console.log("[NS] parse saved headers failed:", e);
+    console.log("[NS] 本地凭据不可用");
     surgeNotify("NS签到结果", "无法签到", "本地保存的请求头数据损坏，请重新访问一次个人页面。");
     $done();
     return;
@@ -183,35 +190,18 @@ if (isGetHeader && !surgeCaptureEnabled) {
       const status = resp.statusCode;
       const body = resp.body || "";
 
-      let msg = "";
-      try {
-        const obj = JSON.parse(body);
-        msg = obj?.message ? String(obj.message) : "";
-        console.log(`[NS签到] parsed message: ${msg || "(empty)"}`);
-      } catch (e) {
-        console.log(`[NS签到] JSON parse failed: ${e}`);
-      }
-
-      if (status === 403) {
-        const content = `暂时被风控，稍后再试\n${
-          msg ? `内容：${msg}` : `响应体：${body}`
-        }`;
-        console.log(`[NS签到] notify(403): ${content}`);
-        surgeNotify("NS签到结果", "403 风控", content);
-      } else if (status === 500) {
-        const content = msg || body || "服务器错误(500)，无返回内容";
-        console.log(`[NS签到] notify(500): ${content}`);
-        surgeNotify("NS签到结果", "500 服务器错误", content);
-      } else if (status >= 200 && status < 300) {
-        const content = msg || "NS签到成功，但未返回 message";
-        console.log(`[NS签到] notify(success): ${content}`);
-        surgeNotify("NS签到结果", "签到成功", content);
+      let result;
+      try { result = JSON.parse(body); } catch (_) { result = null; }
+      const message = String(result && result.message || "").slice(0, 160);
+      if (status === 401 || status === 403) {
+        surgeNotify("NS签到结果", "访问受限 " + status, message || "请检查登录状态或稍后重试");
+      } else if (status < 200 || status >= 300) {
+        surgeNotify("NS签到结果", "请求异常 " + status, message || "请稍后重试");
+      } else if (result && result.success === true) {
+        surgeNotify("NS签到结果", "签到成功", message);
       } else {
-        const content = msg || body || `请求失败，status=${status}`;
-        console.log(`[NS签到] notify(other): ${content}`);
-        surgeNotify("NS签到结果", `请求异常 ${status}`, content);
+        surgeNotify("NS签到结果", "未确认签到成功", message || "请检查登录状态或返回格式");
       }
-
       $done();
     },
     (reason) => {

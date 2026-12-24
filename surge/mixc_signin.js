@@ -35,30 +35,7 @@ function surgeNotify(title, subtitle, body, opts) {
   if (url) $notification.post(title, subtitle || "", body || "", { action: "open-url", url: String(url) });
   else $notification.post(title, subtitle || "", body || "");
 }
-function surgeFetch(request) {
-  return new Promise(function (resolve, reject) {
-    const method = String(request.method || "GET").toUpperCase();
-    const options = { url: request.url, headers: request.headers || {} };
-    if (request.body !== undefined) options.body = request.body;
-    // QX opts：policy 透传给 Surge $httpClient（direct/reject 转 Surge 大写写法）；
-    // hints/redirection 等 QX 专有 opts 无 Surge 对应项，丢弃。
-    let policy = request.policy || (request.opts && request.opts.policy) || "";
-    if (/^direct$/i.test(policy)) policy = "DIRECT";
-    else if (/^reject$/i.test(policy)) policy = "REJECT";
-    if (policy) options.policy = policy;
-    const cb = function (error, response, data) {
-      if (error) { reject({ error: String(error) }); return; }
-      resolve({
-        statusCode: response ? (response.status || response.statusCode || 0) : 0,
-        headers: response ? (response.headers || {}) : {},
-        body: data || ""
-      });
-    };
-    const fn = $httpClient[method.toLowerCase()];
-    if (typeof fn === "function") fn(options, cb);
-    else reject({ error: "不支持的请求方法：" + method });
-  });
-}
+
 // CK 捕获通知：每次捕获都通知，同一脚本 60 秒内只弹一次，避免刷屏
 function surgeCkDue(lastAt) {
   return surgeNotifyEnabled && Date.now() - (Number(lastAt) || 0) >= 60000;
@@ -87,7 +64,7 @@ function passthrough() {
 }
 
 function httpPost(url, headers, body, cb) {
-  $httpClient.post({ url: url, headers: headers, body: body }, function (err, resp, data) {
+  $httpClient.post({ url: url, headers: headers, body: body, timeout: 15 }, function (err, resp, data) {
     if (err) cb(typeof err === "string" ? err : JSON.stringify(err), null);
     else cb(null, data);
   });

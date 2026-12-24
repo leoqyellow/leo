@@ -269,17 +269,40 @@ function cmccCaptureNotify(detail) {
 }
 
 
-function cmccFetch(opts) {
+function cmccFetch(request) {
     return new Promise(function (resolve, reject) {
-        var method = String((opts && opts.method) || "GET").toUpperCase();
-        var req = { url: opts.url, headers: opts.headers || {} };
-        if (opts.body !== undefined) req.body = opts.body;
-        if (opts.policy) req.policy = opts.policy;
-        var fn = method === "POST" ? $httpClient.post : $httpClient.get;
-        fn(req, function (error, response, data) {
-            if (error) { reject(new Error(String((error && error.message) || error))); return; }
-            resolve({ statusCode: response ? (response.status || response.statusCode || 0) : 0, headers: (response && response.headers) || {}, body: data || "" });
-        });
+        const method = String(request.method || "GET").toLowerCase();
+        const opts = request.opts || {};
+        const req = { url: request.url, headers: {}, timeout: Number(request.timeout) || 15 };
+        // Surge 根据实际请求重新计算长度，避免重放过期的传输头。
+        for (const key of Object.keys(request.headers || {})) {
+            if (!/^(content-length|transfer-encoding|connection)$/i.test(key)) {
+                req.headers[key] = request.headers[key];
+            }
+        }
+        if (request.body != null) req.body = request.body;
+        if (typeof opts.redirection === "boolean") req["auto-redirect"] = opts.redirection;
+        const policy = request.policy || opts.policy;
+        if (policy) req.policy = /^(direct|reject)$/i.test(policy) ? policy.toUpperCase() : policy;
+
+        function fail(reason) {
+            const error = new Error(String((reason && reason.message) || reason));
+            error.error = error.message;
+            reject(error);
+        }
+        if (!/^(get|post|put|delete|head|patch|options)$/.test(method) || typeof $httpClient[method] !== "function") {
+            return fail("不支持的请求方法：" + method);
+        }
+        try {
+            $httpClient[method](req, function (error, response, data) {
+                if (error) return fail(error);
+                const status = Number(response && (response.status || response.statusCode));
+                if (!status) return fail("未收到 HTTP 状态码");
+                resolve({ status, statusCode: status, headers: response.headers || {}, body: data || "" });
+            });
+        } catch (error) {
+            fail(error);
+        }
     });
 }
 

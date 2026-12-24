@@ -45,7 +45,7 @@ function teldLoad() {
 }
 
 function teldSave(state) {
-    $persistentStore.write(JSON.stringify(state), TELD_STORE);
+    return $persistentStore.write(JSON.stringify(state), TELD_STORE);
 }
 
 function teldNotify(title, body) {
@@ -494,11 +494,14 @@ function teldCapture() {
     if (first) st.ckNotified = true;
     // 每次获取到 CK 都通知；同一分钟内小程序的多次请求只弹一次，避免刷屏
     const now = Date.now();
-    const shouldNotify = first || tokenUpdated || now - (st.ckNotifyAt || 0) >= 60000;
+    const shouldNotify = !!(st.telda && st.teldb) && (first || now - (st.ckNotifyAt || 0) >= 60000);
     if (!changed && !shouldNotify) return;
     st.capturedAt = now;
     if (shouldNotify) st.ckNotifyAt = now;
-    teldSave(st);
+    if (teldSave(st) === false) {
+        teldNotify("凭据保存失败", "请检查 Surge 持久化存储");
+        return;
+    }
     teldLog("CK " + (tokenUpdated ? "已更新" : changed ? "已保存" : "已获取（未变化）") + (first ? "（首次）" : ""));
     if (shouldNotify) {
         const chosen = teldChosenName(st);

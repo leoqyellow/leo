@@ -36,28 +36,40 @@ function surgeNotify(title, subtitle, body, opts) {
   else $notification.post(title, subtitle || "", body || "");
 }
 function surgeFetch(request) {
-  return new Promise(function (resolve, reject) {
-    const method = String(request.method || "GET").toUpperCase();
-    const options = { url: request.url, headers: request.headers || {} };
-    if (request.body !== undefined) options.body = request.body;
-    // QX opts：policy 透传给 Surge $httpClient（direct/reject 转 Surge 大写写法）；
-    // hints/redirection 等 QX 专有 opts 无 Surge 对应项，丢弃。
-    let policy = request.policy || (request.opts && request.opts.policy) || "";
-    if (/^direct$/i.test(policy)) policy = "DIRECT";
-    else if (/^reject$/i.test(policy)) policy = "REJECT";
-    if (policy) options.policy = policy;
-    const cb = function (error, response, data) {
-      if (error) { reject({ error: String(error) }); return; }
-      resolve({
-        statusCode: response ? (response.status || response.statusCode || 0) : 0,
-        headers: response ? (response.headers || {}) : {},
-        body: data || ""
-      });
-    };
-    const fn = $httpClient[method.toLowerCase()];
-    if (typeof fn === "function") fn(options, cb);
-    else reject({ error: "不支持的请求方法：" + method });
-  });
+    return new Promise(function (resolve, reject) {
+        const method = String(request.method || "GET").toLowerCase();
+        const opts = request.opts || {};
+        const req = { url: request.url, headers: {}, timeout: Number(request.timeout) || 15 };
+        // Surge 根据实际请求重新计算长度，避免重放过期的传输头。
+        for (const key of Object.keys(request.headers || {})) {
+            if (!/^(content-length|transfer-encoding|connection)$/i.test(key)) {
+                req.headers[key] = request.headers[key];
+            }
+        }
+        if (request.body != null) req.body = request.body;
+        if (typeof opts.redirection === "boolean") req["auto-redirect"] = opts.redirection;
+        const policy = request.policy || opts.policy;
+        if (policy) req.policy = /^(direct|reject)$/i.test(policy) ? policy.toUpperCase() : policy;
+
+        function fail(reason) {
+            const error = new Error(String((reason && reason.message) || reason));
+            error.error = error.message;
+            reject(error);
+        }
+        if (!/^(get|post|put|delete|head|patch|options)$/.test(method) || typeof $httpClient[method] !== "function") {
+            return fail("不支持的请求方法：" + method);
+        }
+        try {
+            $httpClient[method](req, function (error, response, data) {
+                if (error) return fail(error);
+                const status = Number(response && (response.status || response.statusCode));
+                if (!status) return fail("未收到 HTTP 状态码");
+                resolve({ status, statusCode: status, headers: response.headers || {}, body: data || "" });
+            });
+        } catch (error) {
+            fail(error);
+        }
+    });
 }
 // CK 捕获通知：每次捕获都通知，同一脚本 60 秒内只弹一次，避免刷屏
 function surgeCkDue(lastAt) {
@@ -77,7 +89,7 @@ function readAccounts() {
 }
 
 function saveAccounts(obj) {
-  $persistentStore.write(JSON.stringify(obj), ckKey);
+  return $persistentStore.write(JSON.stringify(obj), ckKey);
 }
 
 (function () {
@@ -98,9 +110,15 @@ if (surgeMode === "capture" && surgeHasRequest && !surgeCaptureEnabled) {
   if (!persist) {
     $done({});
   } else {
-    const uid = persist.split("=")[1];
+    const uid = persist.split(";")[0].split("=")[1];
 
     const accounts = readAccounts();
+    // 旧版在多 Cookie 场景下把分号及下一项名称拼入了账号键。
+    const legacy = persist.split("=")[1];
+    if (legacy !== uid && accounts[legacy]) {
+      if (!accounts[uid]) accounts[uid] = accounts[legacy];
+      delete accounts[legacy];
+    }
     const isNew = !accounts[uid];
 
     accounts[uid] = {
@@ -108,13 +126,17 @@ if (surgeMode === "capture" && surgeHasRequest && !surgeCaptureEnabled) {
       "Cookie": persist
     };
 
-    saveAccounts(accounts);
+    if (saveAccounts(accounts) === false) {
+      surgeNotify("洪泽论坛签到", "凭据保存失败", "请检查 Surge 持久化存储");
+      $done({});
+      return;
+    }
     // 账号对象以 uid 为键，不能塞时间戳字段，节流时间单独存一个键
     const ckDue = surgeCkDue($persistentStore.read(ckKey + "_ck_notify_at"));
     if (ckDue) $persistentStore.write(String(Date.now()), ckKey + "_ck_notify_at");
 
     const total = Object.keys(accounts).length;
-    console.log(`【洪泽论坛】${isNew ? "新增" : "更新"}账号 ${uid}，当前共 ${total} 个`);
+    console.log(`【洪泽论坛】${isNew ? "新增" : "更新"}账号，当前共 ${total} 个`);
 
     if (ckDue) surgeNotify("洪泽论坛签到", `${isNew ? "新增" : "更新"}账号成功`, `当前共 ${total} 个账号，凭证已保存`);
     $done({});
@@ -131,7 +153,7 @@ if (surgeMode === "capture" && surgeHasRequest && !surgeCaptureEnabled) {
     return;
   }
 
-  function signIn(uid, ckObj) {
+  function signIn(index, ckObj) {
     const request = {
       url: "https://app.hongze.net/mag/sign/v1/sign/sign",
       method: "GET",
@@ -148,32 +170,32 @@ if (surgeMode === "capture" && surgeHasRequest && !surgeCaptureEnabled) {
 
     return new Promise(resolve => {
       surgeFetch(request).then(res => {
-        console.log(`【洪泽论坛】账号${uid} 响应：${res.statusCode}\n${res.body}`);
+        console.log(`【洪泽论坛】响应：${res.statusCode}`);
         let line;
         try {
           const data = JSON.parse(res.body);
-          if (data.success === true || data.code === 100 || data.code === 0) {
+          if (res.statusCode >= 200 && res.statusCode < 300 && (data.success === true || data.code === 100 || data.code === 0)) {
             const des = data.data?.des || "签到成功";
             const cont = data.data?.continue_des || "";
-            line = `✅ ${uid.slice(0, 6)}… ${des}${cont ? ` | ${cont}` : ""}`;
+            line = `✅ 账号${index + 1} ${des}${cont ? ` | ${cont}` : ""}`;
           } else {
-            line = `⚠️ ${uid.slice(0, 6)}… ${data.msg || "失败"}`;
+            line = `⚠️ 账号${index + 1} ${data.msg || "失败"}`;
           }
         } catch (e) {
-          line = `⚠️ ${uid.slice(0, 6)}… 解析失败，Cookie可能失效`;
+          line = `⚠️ 账号${index + 1} 解析失败，Cookie可能失效`;
         }
         resolve(line);
       }, err => {
-        console.log(`【洪泽论坛】账号${uid} 请求失败：${err.error}`);
-        resolve(`⚠️ ${uid.slice(0, 6)}… 请求失败 ${err.error || ""}`);
+        console.log(`【洪泽论坛】请求失败：${err.error}`);
+        resolve(`⚠️ 账号${index + 1} 请求失败 ${err.error || ""}`);
       });
     });
   }
 
   (async () => {
     const results = [];
-    for (const uid of uids) {
-      results.push(await signIn(uid, accounts[uid]));
+    for (const [index, uid] of uids.entries()) {
+      results.push(await signIn(index, accounts[uid]));
     }
     surgeNotify("洪泽论坛签到完成", `共 ${uids.length} 个账号`, results.join("\n"));
     console.log(`【洪泽论坛】全部完成：\n${results.join("\n")}`);

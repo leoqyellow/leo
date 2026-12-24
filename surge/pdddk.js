@@ -43,22 +43,41 @@ function __surgeCkNotify(state, saveFn, notifyFn, title, body) {
     try { saveFn(state); } catch (e) {}
     notifyFn(title, body);
 }
-// QX $task.fetch -> Surge $httpClient.get/post；透传 policy/timeout，其余 QX 专有 opts 丢弃。
-function __surgeFetch(opts) {
-    opts = opts || {};
-    const method = String(opts.method || "GET").toUpperCase();
-    const req = { url: opts.url, headers: opts.headers || {} };
-    if (opts.body !== undefined && opts.body !== null) req.body = opts.body;
-    if (opts.policy) req.policy = opts.policy;
-    if (opts.timeout) req.timeout = opts.timeout;
+// QX $task.fetch -> Surge $httpClient.get/post；透传策略、超时与重定向设置。
+function __surgeFetch(request) {
     return new Promise(function (resolve, reject) {
-        const cb = function (error, response, data) {
-            if (error) { reject(new Error(String(error))); return; }
-            const status = response ? (response.status || response.statusCode || 0) : 0;
-            resolve({ statusCode: status, status: status, headers: (response && response.headers) || {}, body: data || "" });
-        };
-        if (method === "GET") $httpClient.get(req, cb);
-        else $httpClient.post(req, cb);
+        const method = String(request.method || "GET").toLowerCase();
+        const opts = request.opts || {};
+        const req = { url: request.url, headers: {}, timeout: Number(request.timeout) || 15 };
+        // Surge 根据实际请求重新计算长度，避免重放过期的传输头。
+        for (const key of Object.keys(request.headers || {})) {
+            if (!/^(content-length|transfer-encoding|connection)$/i.test(key)) {
+                req.headers[key] = request.headers[key];
+            }
+        }
+        if (request.body != null) req.body = request.body;
+        if (typeof opts.redirection === "boolean") req["auto-redirect"] = opts.redirection;
+        const policy = request.policy || opts.policy;
+        if (policy) req.policy = /^(direct|reject)$/i.test(policy) ? policy.toUpperCase() : policy;
+
+        function fail(reason) {
+            const error = new Error(String((reason && reason.message) || reason));
+            error.error = error.message;
+            reject(error);
+        }
+        if (!/^(get|post|put|delete|head|patch|options)$/.test(method) || typeof $httpClient[method] !== "function") {
+            return fail("不支持的请求方法：" + method);
+        }
+        try {
+            $httpClient[method](req, function (error, response, data) {
+                if (error) return fail(error);
+                const status = Number(response && (response.status || response.statusCode));
+                if (!status) return fail("未收到 HTTP 状态码");
+                resolve({ status, statusCode: status, headers: response.headers || {}, body: data || "" });
+            });
+        } catch (error) {
+            fail(error);
+        }
     });
 }
 
@@ -873,7 +892,7 @@ if (__surgeMode() === "capture" && (__surgeHasRequest || __surgeHasResponse)) {
     if (__surgeCaptureEnabled() && __surgeHasRequest) {
         try { pddCaptureRequest($request); } catch (e) { pddLog("hook 异常：" + pddError(e)); }
     }
-    $done(__surgeHasResponse ? { body: $response.body } : {});
+    $done({});
 } else {
     if (__surgeMode() === "capture") pddLog("手动运行无请求可捕获，改为执行打卡");
     pddCron().catch(e => {

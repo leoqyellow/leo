@@ -30,19 +30,40 @@ function __surgeMode(hasCaptureContext) {
     if (/(?:^|&)mode=task(?:&|$)/.test(arg)) return "task";
     return hasCaptureContext ? "capture" : "task";
 }
-function __surgeFetch(options) {
+function __surgeFetch(request) {
     return new Promise(function (resolve, reject) {
-        const method = String((options && options.method) || "GET").toUpperCase();
-        const req = { url: options.url, headers: options.headers || {} };
-        if (options.body !== undefined && options.body !== null) req.body = options.body;
-        const opts = options.opts || {};
-        // 原版 opts.policy 直通 Surge policy（direct 映射为 DIRECT）；hints/redirection 为原版专有，丢弃
-        if (opts.policy) req.policy = String(opts.policy).toLowerCase() === "direct" ? "DIRECT" : opts.policy;
-        const cb = function (error, response, data) {
-            if (error) { const e = new Error(String(error)); e.error = String(error); reject(e); return; }
-            resolve({ statusCode: response ? (response.status || response.statusCode || 0) : 0, headers: response ? response.headers : {}, body: data || "" });
-        };
-        if (method === "POST") $httpClient.post(req, cb); else $httpClient.get(req, cb);
+        const method = String(request.method || "GET").toLowerCase();
+        const opts = request.opts || {};
+        const req = { url: request.url, headers: {}, timeout: Number(request.timeout) || 15 };
+        // Surge 根据实际请求重新计算长度，避免重放过期的传输头。
+        for (const key of Object.keys(request.headers || {})) {
+            if (!/^(content-length|transfer-encoding|connection)$/i.test(key)) {
+                req.headers[key] = request.headers[key];
+            }
+        }
+        if (request.body != null) req.body = request.body;
+        if (typeof opts.redirection === "boolean") req["auto-redirect"] = opts.redirection;
+        const policy = request.policy || opts.policy;
+        if (policy) req.policy = /^(direct|reject)$/i.test(policy) ? policy.toUpperCase() : policy;
+
+        function fail(reason) {
+            const error = new Error(String((reason && reason.message) || reason));
+            error.error = error.message;
+            reject(error);
+        }
+        if (!/^(get|post|put|delete|head|patch|options)$/.test(method) || typeof $httpClient[method] !== "function") {
+            return fail("不支持的请求方法：" + method);
+        }
+        try {
+            $httpClient[method](req, function (error, response, data) {
+                if (error) return fail(error);
+                const status = Number(response && (response.status || response.statusCode));
+                if (!status) return fail("未收到 HTTP 状态码");
+                resolve({ status, statusCode: status, headers: response.headers || {}, body: data || "" });
+            });
+        } catch (error) {
+            fail(error);
+        }
     });
 }
 

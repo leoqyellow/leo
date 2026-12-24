@@ -36,28 +36,40 @@ function surgeNotify(title, subtitle, body, opts) {
   else $notification.post(title, subtitle || "", body || "");
 }
 function surgeFetch(request) {
-  return new Promise(function (resolve, reject) {
-    const method = String(request.method || "GET").toUpperCase();
-    const options = { url: request.url, headers: request.headers || {} };
-    if (request.body !== undefined) options.body = request.body;
-    // QX opts：policy 透传给 Surge $httpClient（direct/reject 转 Surge 大写写法）；
-    // hints/redirection 等 QX 专有 opts 无 Surge 对应项，丢弃。
-    let policy = request.policy || (request.opts && request.opts.policy) || "";
-    if (/^direct$/i.test(policy)) policy = "DIRECT";
-    else if (/^reject$/i.test(policy)) policy = "REJECT";
-    if (policy) options.policy = policy;
-    const cb = function (error, response, data) {
-      if (error) { reject({ error: String(error) }); return; }
-      resolve({
-        statusCode: response ? (response.status || response.statusCode || 0) : 0,
-        headers: response ? (response.headers || {}) : {},
-        body: data || ""
-      });
-    };
-    const fn = $httpClient[method.toLowerCase()];
-    if (typeof fn === "function") fn(options, cb);
-    else reject({ error: "不支持的请求方法：" + method });
-  });
+    return new Promise(function (resolve, reject) {
+        const method = String(request.method || "GET").toLowerCase();
+        const opts = request.opts || {};
+        const req = { url: request.url, headers: {}, timeout: Number(request.timeout) || 15 };
+        // Surge 根据实际请求重新计算长度，避免重放过期的传输头。
+        for (const key of Object.keys(request.headers || {})) {
+            if (!/^(content-length|transfer-encoding|connection)$/i.test(key)) {
+                req.headers[key] = request.headers[key];
+            }
+        }
+        if (request.body != null) req.body = request.body;
+        if (typeof opts.redirection === "boolean") req["auto-redirect"] = opts.redirection;
+        const policy = request.policy || opts.policy;
+        if (policy) req.policy = /^(direct|reject)$/i.test(policy) ? policy.toUpperCase() : policy;
+
+        function fail(reason) {
+            const error = new Error(String((reason && reason.message) || reason));
+            error.error = error.message;
+            reject(error);
+        }
+        if (!/^(get|post|put|delete|head|patch|options)$/.test(method) || typeof $httpClient[method] !== "function") {
+            return fail("不支持的请求方法：" + method);
+        }
+        try {
+            $httpClient[method](req, function (error, response, data) {
+                if (error) return fail(error);
+                const status = Number(response && (response.status || response.statusCode));
+                if (!status) return fail("未收到 HTTP 状态码");
+                resolve({ status, statusCode: status, headers: response.headers || {}, body: data || "" });
+            });
+        } catch (error) {
+            fail(error);
+        }
+    });
 }
 // CK 捕获通知：每次捕获都通知，同一脚本 60 秒内只弹一次，避免刷屏
 function surgeCkDue(lastAt) {
@@ -70,15 +82,16 @@ const ckKey = "calshot_checkin_headers";
 if (surgeMode === "capture" && surgeHasRequest && !surgeCaptureEnabled) {
   $done({});
 } else if (surgeMode === "capture" && surgeHasRequest) {
-  const headers = $request.headers;
+  const headers = {};
+  for (const key of Object.keys($request.headers || {})) headers[key.toLowerCase()] = $request.headers[key];
 
-  const auth = headers["Authorization"] || headers["authorization"] || "";
+  const auth = String(headers.authorization || "").trim();
 
   if (!auth) {
     $done({});
   } else {
     const ckObj = {
-      "User-Agent": headers["User-Agent"] || headers["user-agent"] || "Dart/3.11 (dart:io)",
+      "User-Agent": headers["user-agent"] || "Dart/3.11 (dart:io)",
       "Authorization": auth
     };
 
@@ -86,11 +99,13 @@ if (surgeMode === "capture" && surgeHasRequest && !surgeCaptureEnabled) {
     try { prevCk = JSON.parse($persistentStore.read(ckKey) || "{}") || {}; } catch (e) {}
     const ckDue = surgeCkDue(prevCk.ckNotifyAt);
     ckObj.ckNotifyAt = ckDue ? Date.now() : (prevCk.ckNotifyAt || 0);
-    $persistentStore.write(JSON.stringify(ckObj), ckKey);
+    if ($persistentStore.write(JSON.stringify(ckObj), ckKey) === false) {
+      surgeNotify("CalShot", "凭据保存失败", "请检查 Surge 持久化存储");
+      $done({});
+      return;
+    }
 
-    console.log(`【CalShot】请求头获取成功：\n${JSON.stringify(ckObj, null, 2)}`);
-
-    if (ckDue) surgeNotify("CalShot 打卡", "请求头获取成功", "已保存，详情见日志");
+    if (ckDue) surgeNotify("CalShot 打卡", "请求头获取成功", "凭据已保存");
     $done({});
   }
 } else {
@@ -104,7 +119,13 @@ if (surgeMode === "capture" && surgeHasRequest && !surgeCaptureEnabled) {
     return;
   }
 
-  const ckObj = JSON.parse(headersRaw);
+  let ckObj;
+  try { ckObj = JSON.parse(headersRaw); } catch (_) { ckObj = null; }
+  if (!ckObj || !ckObj.Authorization) {
+    surgeNotify("CalShot", "凭据不可用", "请重新打开应用获取凭据");
+    $done();
+    return;
+  }
 
   const request = {
     url: "https://calshotapi.sdtsdt.net/api/v1/check-ins",
@@ -119,20 +140,19 @@ if (surgeMode === "capture" && surgeHasRequest && !surgeCaptureEnabled) {
   };
 
   surgeFetch(request).then(res => {
-    console.log(`【CalShot】打卡响应：\n状态码：${res.statusCode}\n返回内容：\n${res.body}`);
 
     try {
       const data = JSON.parse(res.body);
 
-      if (data.code === 0) {
+      if (res.statusCode >= 200 && res.statusCode < 300 && data.code === 0) {
         const date = data.data?.checkInDate || "";
         surgeNotify("CalShot 打卡成功", "", `已完成 ${date} 每日打卡 +5 共建积分`);
       } else {
-        surgeNotify("CalShot 打卡提示", "", data.message || res.body);
+        surgeNotify("CalShot 打卡提示", "", data.message || "HTTP " + res.statusCode);
       }
     } catch (e) {
-      console.log(`【CalShot】解析失败，异常信息：${e}\n原始响应：${res.body}`);
-      surgeNotify("CalShot 打卡", "⚠️ 解析失败", "详情见日志");
+
+      surgeNotify("CalShot 打卡", "⚠️ 解析失败", "请检查登录状态或网络");
     }
     $done();
   }, err => {

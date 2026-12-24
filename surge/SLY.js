@@ -30,19 +30,40 @@ function __surgeMode(hasCaptureContext) {
     if (/(?:^|&)mode=task(?:&|$)/.test(arg)) return "task";
     return hasCaptureContext ? "capture" : "task";
 }
-function __surgeFetch(options) {
+function __surgeFetch(request) {
     return new Promise(function (resolve, reject) {
-        const method = String((options && options.method) || "GET").toUpperCase();
-        const req = { url: options.url, headers: options.headers || {} };
-        if (options.body !== undefined && options.body !== null) req.body = options.body;
-        const opts = options.opts || {};
-        // 原版 opts.policy 直通 Surge policy（direct 映射为 DIRECT）；hints/redirection 为原版专有，丢弃
-        if (opts.policy) req.policy = String(opts.policy).toLowerCase() === "direct" ? "DIRECT" : opts.policy;
-        const cb = function (error, response, data) {
-            if (error) { const e = new Error(String(error)); e.error = String(error); reject(e); return; }
-            resolve({ statusCode: response ? (response.status || response.statusCode || 0) : 0, headers: response ? response.headers : {}, body: data || "" });
-        };
-        if (method === "POST") $httpClient.post(req, cb); else $httpClient.get(req, cb);
+        const method = String(request.method || "GET").toLowerCase();
+        const opts = request.opts || {};
+        const req = { url: request.url, headers: {}, timeout: Number(request.timeout) || 15 };
+        // Surge 根据实际请求重新计算长度，避免重放过期的传输头。
+        for (const key of Object.keys(request.headers || {})) {
+            if (!/^(content-length|transfer-encoding|connection)$/i.test(key)) {
+                req.headers[key] = request.headers[key];
+            }
+        }
+        if (request.body != null) req.body = request.body;
+        if (typeof opts.redirection === "boolean") req["auto-redirect"] = opts.redirection;
+        const policy = request.policy || opts.policy;
+        if (policy) req.policy = /^(direct|reject)$/i.test(policy) ? policy.toUpperCase() : policy;
+
+        function fail(reason) {
+            const error = new Error(String((reason && reason.message) || reason));
+            error.error = error.message;
+            reject(error);
+        }
+        if (!/^(get|post|put|delete|head|patch|options)$/.test(method) || typeof $httpClient[method] !== "function") {
+            return fail("不支持的请求方法：" + method);
+        }
+        try {
+            $httpClient[method](req, function (error, response, data) {
+                if (error) return fail(error);
+                const status = Number(response && (response.status || response.statusCode));
+                if (!status) return fail("未收到 HTTP 状态码");
+                resolve({ status, statusCode: status, headers: response.headers || {}, body: data || "" });
+            });
+        } catch (error) {
+            fail(error);
+        }
     });
 }
 
@@ -70,9 +91,13 @@ function slyCapture() {
     "x-csrf-token": slyHeader(headers, "x-csrf-token"),
     "ckNotifyAt": shouldNotify ? now : lastNotifyAt
   };
-  $persistentStore.write(JSON.stringify(ckObj), ckKey);
+  if (!ckObj.Cookie.trim()) return;
+  if ($persistentStore.write(JSON.stringify(ckObj), ckKey) === false) {
+    __surgeNotify("随乐游", "凭据保存失败", "请检查 Surge 持久化存储");
+    return;
+  }
   console.log("【随乐游】请求头获取成功，已保存");
-  if (shouldNotify) __surgeNotify("随乐游 签到", "请求头获取成功", "已保存，详情见日志");
+  if (shouldNotify) __surgeNotify("随乐游 签到", "请求头获取成功", "凭据已保存");
 }
 
 function slyTask() {
@@ -83,7 +108,13 @@ function slyTask() {
     $done();
     return;
   }
-  const ckObj = JSON.parse(headersRaw);
+  let ckObj;
+  try { ckObj = JSON.parse(headersRaw); } catch (_) { ckObj = null; }
+  if (!ckObj || !ckObj.Cookie) {
+    __surgeNotify("随乐游", "凭据不可用", "请重新打开应用获取凭据");
+    $done();
+    return;
+  }
   const url = "https://m.suileyoo.com/api/v3/activity/signin/latest";
   const request = {
     url: url,
@@ -96,23 +127,23 @@ function slyTask() {
     }
   };
   __surgeFetch(request).then(res => {
-    console.log(`【随乐游】签到响应：\n状态码：${res.statusCode}\n返回内容：\n${res.body}`);
+
     try {
       const data = JSON.parse(res.body);
-      if (data.code === 0) {
+      if (res.statusCode >= 200 && res.statusCode < 300 && data.code === 0) {
         const rewardTime = data.data?.reward_play_time || "未知";
         __surgeNotify("随乐游 签到成功", "", `赠送游戏时间：${rewardTime}分钟`);
       } else if (data.code === 10001) {
         __surgeNotify("随乐游 签到提示", "", data.message || "无返回信息");
       } else {
-        console.log(`【随乐游】签到失败，返回内容：${res.body}`);
+        __surgeNotify("随乐游", "签到失败", data.message || "HTTP " + res.statusCode);
       }
     } catch (e) {
-      console.log(`【随乐游】解析失败，异常信息：${e}\n原始响应：${res.body}`);
+      __surgeNotify("随乐游", "响应异常", "请检查登录状态或网络");
     }
     $done();
   }, err => {
-    console.log(`【随乐游】请求失败，错误信息：${err.error}`);
+    __surgeNotify("随乐游", "请求失败", err.message);
     $done();
   });
 }
