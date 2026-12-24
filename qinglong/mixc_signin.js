@@ -2,7 +2,19 @@
 一点万象签到 · 青龙版
 cron: 1 0 * * *
 new Env('一点万象签到');
-环境变量 QL_MIXC，格式见 README.md。仅执行定时任务。
+
+青龙环境变量  QL_MIXC
+取值位置  在一点万象 App 进入万象星签到页，查看 /mixc/gateway 中 platform 为 h5 的请求。
+必填内容  取表单正文的 token、deviceParams、mallNo，分别进行一次 URL 解码。deviceParams 保持字符串，mallNo 为当前商场编号。
+补充说明  platform 用 h5。可保留 appId、appVersion、osVersion 等同名表单项。不要填整个表单字符串。
+
+变量值示例（只粘贴下一行 JSON，替换示例值，不加外层引号）
+{"token":"示例","deviceParams":"示例","mallNo":"示例","platform":"h5"}
+
+已有 Surge 数据可用 mixc_signin_params。直接填该键保存的 JSON 对象，不要再套一层键名。
+仅使用本人凭据。青龙不会自动同步手机数据，请在面板填写，勿将真实值写入脚本。
+运行需要 Node.js 22+ 和同目录的 ql_runtime.js。
+
 原作 怎么肥事（Surge 适配：leoqyellow）
 https://github.com/ZenmoFeiShi/Qx
 */

@@ -2,7 +2,19 @@
 星星充电签到与任务 · 青龙版
 cron: 50 8 * * *
 new Env('星星充电签到与任务');
-环境变量 QL_XXCD，格式见 README.md。仅执行定时任务。
+
+青龙环境变量  QL_XXCD
+取值位置  星星充电小程序的「星积分」，查看 gateway.sccncdn.com 或 gateway.starcharge.com 的 /apph5/ 请求。
+必填内容  token 填请求头 Authorization 去掉 Bearer 和空格后的值，或取网址参数 longToken 或 token 解码后的值。
+补充说明  userId 对应 userid，openId 对应 x-uid。expireTime 是实际过期时间的毫秒时间戳，不确定时省略。
+
+变量值示例（只粘贴下一行 JSON，替换示例值，不加外层引号）
+{"token":"示例"}
+
+已有 Surge 数据可用 xxcd_qx_auth_v1。直接填该键保存的 JSON 对象，不要再套一层键名。
+仅使用本人凭据。青龙不会自动同步手机数据，请在面板填写，勿将真实值写入脚本。
+运行需要 Node.js 22+ 和同目录的 ql_runtime.js。
+
 原作 TG@ZenMoFiShi（Surge 适配：leoqyellow）
 https://github.com/ZenmoFeiShi/Qx
 */

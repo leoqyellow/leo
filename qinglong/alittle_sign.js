@@ -2,7 +2,19 @@
 一点点奶茶签到 · 青龙版
 cron: 38 8 * * *
 new Env('一点点奶茶签到');
-环境变量 QL_ALITTLE，格式见 README.md。仅执行定时任务。
+
+青龙环境变量  QL_ALITTLE
+取值位置  打开「1点点 alittleTea+」小程序的「我的」或签到页，查看 crmapi.alittle-group.cn 请求。
+必填内容  从网址参数或 JSON 请求体取 token。没有有效 token 时，需要同一账号的 openid 和 unionid 两项尝试续期。
+补充说明  ua 和 referer 分别对应 User-Agent 和 Referer。建议保留完整续期信息，默认不自动填写个人资料。
+
+变量值示例（只粘贴下一行 JSON，替换示例值，不加外层引号）
+{"token":"示例","openid":"示例","unionid":"示例"}
+
+已有 Surge 数据可用 alittle_qx_auth_v1。直接填该键保存的 JSON 对象，不要再套一层键名。
+仅使用本人凭据。青龙不会自动同步手机数据，请在面板填写，勿将真实值写入脚本。
+运行需要 Node.js 22+ 和同目录的 ql_runtime.js。
+
 原作 TG@ZenMoFiShi（Surge 适配：leoqyellow）
 https://github.com/ZenmoFeiShi/Qx
 */

@@ -2,7 +2,19 @@
 NS论坛签到 · 青龙版
 cron: 1 0 * * *
 new Env('NS论坛签到');
-环境变量 QL_NODESEEK，格式见 README.md。仅执行定时任务。
+
+青龙环境变量  QL_NODESEEK
+取值位置  登录 NodeSeek 后点击头像，查看 /api/account/getInfo/ 下的个人信息请求。
+必填内容  Cookie 填请求头 Cookie 的完整值，多项以分号分隔。不要加 Cookie 字样和冒号。
+补充说明  User-Agent、Referer、refract-key、refract-sign 可按同名请求头补充。不要使用响应头 Set-Cookie。
+
+变量值示例（只粘贴下一行 JSON，替换示例值，不加外层引号）
+{"Cookie":"session=示例","User-Agent":"示例"}
+
+已有 Surge 数据可用 NS_NodeseekHeaders。直接填该键保存的 JSON 对象，不要再套一层键名。
+仅使用本人凭据。青龙不会自动同步手机数据，请在面板填写，勿将真实值写入脚本。
+运行需要 Node.js 22+ 和同目录的 ql_runtime.js。
+
 原作 怎么肥事（Surge 适配：leoqyellow）
 https://github.com/ZenmoFeiShi/Qx
 */

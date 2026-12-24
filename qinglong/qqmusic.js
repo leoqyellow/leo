@@ -2,7 +2,19 @@
 QQ音乐 签到与金币领奖 · 青龙版
 cron: 0,5,10,15,20,25,30,35,40,45,50,55 * * * *
 new Env('QQ音乐 签到与金币领奖');
-环境变量 QL_QQMUSIC，格式见 README.md。仅执行定时任务。
+
+青龙环境变量  QL_QQMUSIC
+取值位置  QQ 音乐的金币签到页，查看 musics.fcg 中 GetSignInSummary 请求的 Cookie。
+必填内容  uin 取 uin 或 wxuin，去掉开头的小写 o，保留数字字符串。authst 取 qm_keyst 或 qqmusic_key 的值。
+补充说明  refresh_key 取同名 Cookie，login_type 对应 tmeLoginType。不要将整个 Cookie 填入 authst。
+
+变量值示例（只粘贴下一行 JSON，替换示例值，不加外层引号）
+{"uin":"示例","authst":"示例","refresh_key":"示例"}
+
+已有 Surge 数据可用 qqmusic_qx_data。直接填该键保存的 JSON 对象，不要再套一层键名。
+仅使用本人凭据。青龙不会自动同步手机数据，请在面板填写，勿将真实值写入脚本。
+运行需要 Node.js 22+ 和同目录的 ql_runtime.js。
+
 原作 TG@ZenMoFiShi（Surge 适配：leoqyellow）
 https://github.com/ZenmoFeiShi/Qx
 */

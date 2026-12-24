@@ -2,7 +2,19 @@
 芜优停车签到与积分任务 · 青龙版
 cron: 5 9 * * *
 new Env('芜优停车签到与积分任务');
-环境变量 QL_WYTC，格式见 README.md。仅执行定时任务。
+
+青龙环境变量  QL_WYTC
+取值位置  进入芜优停车小程序，查看 parking.whcsbc.com/app/api/objs/ 下的请求或登录响应。
+必填内容  token 取请求头 x-token、Cookie 中解码后的 nervsid 或登录响应 data.userToken，任选同一会话的有效值。
+补充说明  userCode 可使用登录响应 data.userCode。不要把完整 Cookie 当作 token。
+
+变量值示例（只粘贴下一行 JSON，替换示例值，不加外层引号）
+{"token":"示例"}
+
+已有 Surge 数据可用 wytc_qx_state_v1。直接填该键保存的 JSON 对象，不要再套一层键名。
+仅使用本人凭据。青龙不会自动同步手机数据，请在面板填写，勿将真实值写入脚本。
+运行需要 Node.js 22+ 和同目录的 ql_runtime.js。
+
 原作 TG@ZenMoFiShi（Surge 适配：leoqyellow）
 https://github.com/ZenmoFeiShi/Qx
 */

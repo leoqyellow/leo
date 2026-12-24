@@ -2,7 +2,19 @@
 莱充 签到与视频任务 · 青龙版
 cron: 45 8 * * *
 new Env('莱充 签到与视频任务');
-环境变量 QL_LAICHONG，格式见 README.md。仅执行定时任务。
+
+青龙环境变量  QL_LAICHONG
+取值位置  莱充小程序的积分任务页，查看 saas.laichon.com/api/app/ 下的请求。
+必填内容  authorization 对应请求头 Authorization，保留 Bearer 和后面的空格。openid 对应请求头 openid，两项都要填。
+补充说明  serviceCode 对应 Service-Code，ua 对应 User-Agent。不要将 openid 写成 openId。
+
+变量值示例（只粘贴下一行 JSON，替换示例值，不加外层引号）
+{"authorization":"Bearer 示例","openid":"示例"}
+
+已有 Surge 数据可用 laichon_qx_auth_v1。直接填该键保存的 JSON 对象，不要再套一层键名。
+仅使用本人凭据。青龙不会自动同步手机数据，请在面板填写，勿将真实值写入脚本。
+运行需要 Node.js 22+ 和同目录的 ql_runtime.js。
+
 原作 TG@ZenMoFiShi（Surge 适配：leoqyellow）
 https://github.com/ZenmoFeiShi/Qx
 */

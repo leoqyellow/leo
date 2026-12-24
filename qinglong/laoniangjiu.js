@@ -2,7 +2,19 @@
 老娘舅中式快餐签到 · 青龙版
 cron: 10 0,2,4,6,8,10,12,14,16,18,20,22 * * *
 new Env('老娘舅中式快餐签到');
-环境变量 QL_LAONIANGJIU，格式见 README.md。仅执行定时任务。
+
+青龙环境变量  QL_LAONIANGJIU
+取值位置  老娘舅中式快餐小程序首页，查看 qmai.cn 的 /web/ 请求或 mini-app-login 登录响应。
+必填内容  token 填请求头 Qm-User-Token 的值，也可以使用登录响应的 data.token。
+补充说明  storeId 对应请求头 store-id 或响应 data.store.storeId。只用老娘舅自己的会话。
+
+变量值示例（只粘贴下一行 JSON，替换示例值，不加外层引号）
+{"token":"示例"}
+
+已有 Surge 数据可用 laoniangjiu_surge_auth_v1。直接填该键保存的 JSON 对象，不要再套一层键名。
+仅使用本人凭据。青龙不会自动同步手机数据，请在面板填写，勿将真实值写入脚本。
+运行需要 Node.js 22+ 和同目录的 ql_runtime.js。
+
 原作 TG@ZenMoFiShi（Surge 适配：leoqyellow）
 https://github.com/ZenmoFeiShi/Qx
 */

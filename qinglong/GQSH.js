@@ -2,7 +2,19 @@
 锅圈食汇签到与积分任务 · 青龙版
 cron: 20 8 * * *
 new Env('锅圈食汇签到与积分任务');
-环境变量 QL_GQSH，格式见 README.md。仅执行定时任务。
+
+青龙环境变量  QL_GQSH
+取值位置  锅圈食汇小程序的签到或任务中心，查看 customer.signInList 或 customer.taskGroup 请求。
+必填内容  token 填请求头 token 的值，不要把整个请求头对象放进 token。
+补充说明  ua 对应 User-Agent，referer 对应 Referer。appVersion、platform、terminal、channel 对应同名请求头。
+
+变量值示例（只粘贴下一行 JSON，替换示例值，不加外层引号）
+{"token":"示例"}
+
+已有 Surge 数据可用 gqsh_ck_v1。直接填该键保存的 JSON 对象，不要再套一层键名。
+仅使用本人凭据。青龙不会自动同步手机数据，请在面板填写，勿将真实值写入脚本。
+运行需要 Node.js 22+ 和同目录的 ql_runtime.js。
+
 原作 TG@ZenMoFiShi（Surge 适配：leoqyellow）
 https://github.com/ZenmoFeiShi/Qx
 */

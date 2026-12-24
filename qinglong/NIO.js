@@ -2,7 +2,19 @@
 蔚来签到与惊喜商城 · 青龙版
 cron: 40 8 * * *
 new Env('蔚来签到与惊喜商城');
-环境变量 QL_NIO，格式见 README.md。仅执行定时任务。
+
+青龙环境变量  QL_NIO
+取值位置  蔚来 App 的福利中心或签到页，查看 csd-config/config 或 award/v2/checkin 请求。
+必填内容  nio_authorization 对应请求头 Authorization 的完整值，保留原有前缀。
+补充说明  nio_user_agent 对应 User-Agent。两个字段放在同一个变量内，键名使用下划线。
+
+变量值示例（只粘贴下一行 JSON，替换示例值，不加外层引号）
+{"nio_authorization":"Bearer 示例","nio_user_agent":"示例"}
+
+已有 Surge 数据可用 nio_authorization、nio_user_agent。按示例保留外层键名。
+仅使用本人凭据。青龙不会自动同步手机数据，请在面板填写，勿将真实值写入脚本。
+运行需要 Node.js 22+ 和同目录的 ql_runtime.js。
+
 原作 TG@ZenMoFiShi（Surge 适配：leoqyellow）
 https://github.com/ZenmoFeiShi/Qx
 */

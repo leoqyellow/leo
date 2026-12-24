@@ -2,7 +2,19 @@
 CalShot 每日打卡 · 青龙版
 cron: 1 8 * * *
 new Env('CalShot 每日打卡');
-环境变量 QL_CALSHOT，格式见 README.md。仅执行定时任务。
+
+青龙环境变量  QL_CALSHOT
+取值位置  CalShot 的统计页或个人资料页，查看 check-ins/statistics 或 co-builder/profile 请求。
+必填内容  Authorization 填请求头 Authorization 的完整值。原值有 Bearer 和空格时一并保留。
+补充说明  User-Agent 可用同一请求的同名头。请保留 JSON 键名的大小写。
+
+变量值示例（只粘贴下一行 JSON，替换示例值，不加外层引号）
+{"Authorization":"Bearer 示例"}
+
+已有 Surge 数据可用 calshot_checkin_headers。直接填该键保存的 JSON 对象，不要再套一层键名。
+仅使用本人凭据。青龙不会自动同步手机数据，请在面板填写，勿将真实值写入脚本。
+运行需要 Node.js 22+ 和同目录的 ql_runtime.js。
+
 原作 怎么肥事（Surge 适配：leoqyellow）
 https://github.com/ZenmoFeiShi/Qx
 */

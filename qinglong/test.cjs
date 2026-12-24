@@ -22,7 +22,13 @@ async function test(){
     const {config,task}=require('./'+file);
     const example=entries.find(e=>e[1]===config.env);
     assert.ok(example,file);
-    const input=JSON.parse(example[2].replaceAll('示例','mock12345678901234567890'));
+    const source=fs.readFileSync(path.join(__dirname,file),'utf8');
+    const header=source.split('*/',1)[0];
+    assert.ok(header.includes('青龙环境变量  '+config.env),file);
+    const inline=header.match(/变量值示例[^\n]*\n([^\n]+)/);
+    assert.ok(inline,file);
+    assert.deepEqual(JSON.parse(inline[1]),JSON.parse(example[2]),file);
+    const input=JSON.parse(inline[1].replaceAll('示例编号','12345678').replaceAll('示例令牌','mock12345678901234567890').replaceAll('示例','mock12345678901234567890'));
     if(file==='teld.js'){
       input.telda='x.'+Buffer.from(JSON.stringify({exp:4102444800,client_id:'mock'})).toString('base64url')+'.x';
     }

@@ -2,7 +2,19 @@
 中国移动签到 · 青龙版
 cron: 5 8 * * *
 new Env('中国移动签到');
-环境变量 QL_CMCC，格式见 README.md。仅执行定时任务。
+
+青龙环境变量  QL_CMCC
+取值位置  在中国移动 App 打开「我的 → 签到有礼」，查看 wx.10086.cn/qwhdhub/api/mark/ 下的请求。
+必填内容  使用活动会话时，h5Cookie 填含 QWHD_SESSION_TOKEN 的完整 Cookie 请求头值，referer 填同一请求的 Referer 完整网址。
+补充说明  示例只覆盖当前会话，请保留实际网址参数。自动续期建议沿用本人已有的完整 Surge 状态，单独的活动 Cookie 不能保证续期。
+
+变量值示例（只粘贴下一行 JSON，替换示例值，不加外层引号）
+{"h5Cookie":"QWHD_SESSION_TOKEN=示例","referer":"https://wx.10086.cn/qwhdhub/qwhdmark/"}
+
+已有 Surge 数据可用 cmcc_sign_qx_v1。直接填该键保存的 JSON 对象，不要再套一层键名。
+仅使用本人凭据。青龙不会自动同步手机数据，请在面板填写，勿将真实值写入脚本。
+运行需要 Node.js 22+ 和同目录的 ql_runtime.js。
+
 原作 TG@ZenMoFiShi（Surge 适配：leoqyellow）
 https://github.com/ZenmoFeiShi/Qx
 */

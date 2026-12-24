@@ -2,7 +2,19 @@
 随乐游 签到 · 青龙版
 cron: 1 0 * * *
 new Env('随乐游 签到');
-环境变量 QL_SLY，格式见 README.md。仅执行定时任务。
+
+青龙环境变量  QL_SLY
+取值位置  随乐游公众号的个人中心，查看 /api/user/profile 请求。
+必填内容  Cookie 填请求头 Cookie 的完整值。同一次会话有 Yoo-Uuid 和 x-csrf-token 时一并填写。
+补充说明  User-Agent 可按同名请求头补充。JSON 内保留 Yoo-Uuid 的大小写和横线。
+
+变量值示例（只粘贴下一行 JSON，替换示例值，不加外层引号）
+{"Cookie":"示例","Yoo-Uuid":"示例","x-csrf-token":"示例"}
+
+已有 Surge 数据可用 suileyoo_signin_headers。直接填该键保存的 JSON 对象，不要再套一层键名。
+仅使用本人凭据。青龙不会自动同步手机数据，请在面板填写，勿将真实值写入脚本。
+运行需要 Node.js 22+ 和同目录的 ql_runtime.js。
+
 原作 TG@ZenMoFiShi（Surge 适配：leoqyellow）
 https://github.com/ZenmoFeiShi/Qx
 */

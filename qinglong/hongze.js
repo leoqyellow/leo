@@ -2,7 +2,19 @@
 洪泽论坛签到（多账号） · 青龙版
 cron: 8 1 * * *
 new Env('洪泽论坛签到（多账号）');
-环境变量 QL_HONGZE，格式见 README.md。仅执行定时任务。
+
+青龙环境变量  QL_HONGZE
+取值位置  洪泽论坛 App 的「我的」，查看 User/getUserInfo 请求。
+必填内容  每个账号一个对象。Cookie 填该账号的请求头 Cookie 值，保留登录项。原脚本读取名称和值均为 32 位十六进制的项。
+补充说明  User-Agent 对应同名请求头。多账号并列添加「账号2」等不同键名，不要合并 Cookie。
+
+变量值示例（只粘贴下一行 JSON，替换示例值，不加外层引号）
+{"账号1":{"Cookie":"示例","User-Agent":"MAGAPPX"}}
+
+已有 Surge 数据可用 hongze_accounts。直接填该键保存的 JSON 对象，不要再套一层键名。
+仅使用本人凭据。青龙不会自动同步手机数据，请在面板填写，勿将真实值写入脚本。
+运行需要 Node.js 22+ 和同目录的 ql_runtime.js。
+
 原作 怎么肥事（Surge 适配：leoqyellow）
 https://github.com/ZenmoFeiShi/Qx
 */

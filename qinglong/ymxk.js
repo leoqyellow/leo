@@ -2,7 +2,19 @@
 悦马星空签到 · 青龙版
 cron: 30 8 * * *
 new Env('悦马星空签到');
-环境变量 QL_YMXK，格式见 README.md。仅执行定时任务。
+
+青龙环境变量  QL_YMXK
+取值位置  悦马星空小程序的「我的」页，查看业务请求、mobileLogin 登录响应或 current/user 响应。
+必填内容  token 填请求头 Authorization 去掉 Bearer 和空格后的值，或登录响应 data.access_token、data.accessToken。
+补充说明  userId 对应用户响应 data.id，保留为字符串。phone 对应 data.phone，refreshToken 对应 data.refresh_token 或 data.refreshToken。
+
+变量值示例（只粘贴下一行 JSON，替换示例值，不加外层引号）
+{"token":"示例","userId":"示例","phone":"示例"}
+
+已有 Surge 数据可用 ymxk_surge_state_v1。直接填该键保存的 JSON 对象，不要再套一层键名。
+仅使用本人凭据。青龙不会自动同步手机数据，请在面板填写，勿将真实值写入脚本。
+运行需要 Node.js 22+ 和同目录的 ql_runtime.js。
+
 原作 TG@ZenMoFiShi（Surge 适配：leoqyellow）
 https://github.com/ZenmoFeiShi/Qx
 */

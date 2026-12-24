@@ -2,7 +2,19 @@
 拼多多打卡 · 青龙版
 cron: 18 8 * * *
 new Env('拼多多打卡');
-环境变量 QL_PDD，格式见 README.md。仅执行定时任务。
+
+青龙环境变量  QL_PDD
+取值位置  拼多多百亿补贴会员打卡页，查看页面请求的 Cookie 或同账号的业务请求。
+必填内容  token 取 Cookie 的 PDDAccessToken 或请求头 accesstoken。uid 取 Cookie 的 pdd_user_id 或网址参数 pdduid，保留为字符串。
+补充说明  cookies 是网页 Cookie 的键值对象，内外两处对应值要一致。apiCookies 单独存放接口域的 Cookie。消费券任务建议保留完整状态。
+
+变量值示例（只粘贴下一行 JSON，替换示例值，不加外层引号）
+{"token":"示例令牌","uid":"示例编号","cookies":{"PDDAccessToken":"示例令牌","pdd_user_id":"示例编号"}}
+
+已有 Surge 数据可用 pdd_surge_state_v1。直接填该键保存的 JSON 对象，不要再套一层键名。
+仅使用本人凭据。青龙不会自动同步手机数据，请在面板填写，勿将真实值写入脚本。
+运行需要 Node.js 22+ 和同目录的 ql_runtime.js。
+
 原作 TG@ZenMoFiShi（Surge 适配：leoqyellow）
 https://github.com/ZenmoFeiShi/Qx
 */

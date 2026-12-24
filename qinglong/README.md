@@ -60,13 +60,13 @@
 ### 老百姓大药房 签到 · `QL_LKXDYF`
 
 ```json
-{"headers":{"Cookie":"示例"},"body":"{}"}
+{"headers":{"Cookie":"示例","Content-Type":"application/json"},"body":"{\"字段\":\"示例\"}"}
 ```
 
 ### 莱充 签到与视频任务 · `QL_LAICHONG`
 
 ```json
-{"authorization":"示例","openid":"示例"}
+{"authorization":"Bearer 示例","openid":"示例"}
 ```
 
 ### 蔚来签到与惊喜商城 · `QL_NIO`
@@ -102,7 +102,7 @@
 ### 中国移动签到 · `QL_CMCC`
 
 ```json
-{"h5Cookie":"示例","referer":"https://wx.10086.cn/qwhdhub/qwhdmark/"}
+{"h5Cookie":"QWHD_SESSION_TOKEN=示例","referer":"https://wx.10086.cn/qwhdhub/qwhdmark/"}
 ```
 
 ### 洪泽论坛签到（多账号） · `QL_HONGZE`
@@ -132,7 +132,7 @@
 ### 拼多多打卡 · `QL_PDD`
 
 ```json
-{"token":"示例","uid":"示例","cookies":{"PDDAccessToken":"示例","pdd_user_id":"示例"}}
+{"token":"示例令牌","uid":"示例编号","cookies":{"PDDAccessToken":"示例令牌","pdd_user_id":"示例编号"}}
 ```
 
 ### PingMe 签到+视频奖励 · `QL_PINGME`

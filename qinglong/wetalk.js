@@ -2,7 +2,19 @@
 WeTalk 签到与视频奖励 · 青龙版
 cron: 55 8 * * *
 new Env('WeTalk 签到与视频奖励');
-环境变量 QL_WETALK，格式见 README.md。仅执行定时任务。
+
+青龙环境变量  QL_WETALK
+取值位置  打开 WeTalk 的「我的」并等待余额加载，查看 queryBalanceAndBonus 或 getProfile 请求。
+必填内容  raw 放网址查询参数的键值对象，无查询串时取表单正文。至少保留 callpin、uniquedeviceid 和 email，参数值保留原编码。
+补充说明  其余业务参数也放入 raw，不需要 sign 和 signDate。headers 放必要的业务请求头，label 是显示名。多账号并列添加「账号2」等对象。
+
+变量值示例（只粘贴下一行 JSON，替换示例值，不加外层引号）
+{"账号1":{"raw":{"callpin":"示例","uniquedeviceid":"示例","email":"示例"},"headers":{},"label":"账号1"}}
+
+已有 Surge 数据可用 wetalk_qx_accounts_v3。直接填该键保存的 JSON 对象，不要再套一层键名。
+仅使用本人凭据。青龙不会自动同步手机数据，请在面板填写，勿将真实值写入脚本。
+运行需要 Node.js 22+ 和同目录的 ql_runtime.js。
+
 原作 TG@ZenMoFiShi（Surge 适配：leoqyellow）
 https://github.com/ZenmoFeiShi/Qx
 */

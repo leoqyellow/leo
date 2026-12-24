@@ -2,7 +2,19 @@
 特来电签到 · 青龙版
 cron: 25 8 * * *
 new Env('特来电签到');
-环境变量 QL_TELD，格式见 README.md。仅执行定时任务。
+
+青龙环境变量  QL_TELD
+取值位置  在特来电小程序「我的 → 签到」选择奖品并开始打卡，再进入签到页，查看 sgi.teld.cn 或 sgi.teld.cc 的 /api/Invoke 请求。
+必填内容  从请求头 Cookie 分别取 telda 和 teldb 的值。每项只复制第一个等号后到分号前的内容，两项必须来自同一账号。
+补充说明  cityCode 可取网址参数 cityCode、正文 CityCode 或 Cookie 的 ta_cityCode，用于查询奖品。teldz 可取同名 Cookie。
+
+变量值示例（只粘贴下一行 JSON，替换示例值，不加外层引号）
+{"telda":"示例","teldb":"示例","cityCode":"示例"}
+
+已有 Surge 数据可用 teld_surge_auth_v1。直接填该键保存的 JSON 对象，不要再套一层键名。
+仅使用本人凭据。青龙不会自动同步手机数据，请在面板填写，勿将真实值写入脚本。
+运行需要 Node.js 22+ 和同目录的 ql_runtime.js。
+
 原作 TG@ZenMoFiShi（Surge 适配：leoqyellow）
 https://github.com/ZenmoFeiShi/Qx
 */

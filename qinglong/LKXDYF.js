@@ -2,7 +2,19 @@
 老百姓大药房 签到 · 青龙版
 cron: 1 0 * * *
 new Env('老百姓大药房 签到');
-环境变量 QL_LKXDYF，格式见 README.md。仅执行定时任务。
+
+青龙环境变量  QL_LKXDYF
+取值位置  老百姓大药房小程序手动签到一次，查看 /crm-api/bonus/sign-in 请求。
+必填内容  headers 是本人该请求的业务请求头对象，保留实际认证字段和 Content-Type。body 是原请求正文字符串。
+补充说明  示例只展示嵌套格式。若实际正文是 JSON，请把它转成带转义的字符串。无正文填空字符串。无需填写 URL 和 method。
+
+变量值示例（只粘贴下一行 JSON，替换示例值，不加外层引号）
+{"headers":{"Cookie":"示例","Content-Type":"application/json"},"body":"{\"字段\":\"示例\"}"}
+
+已有 Surge 数据可用 lbx_signin_data。直接填该键保存的 JSON 对象，不要再套一层键名。
+仅使用本人凭据。青龙不会自动同步手机数据，请在面板填写，勿将真实值写入脚本。
+运行需要 Node.js 22+ 和同目录的 ql_runtime.js。
+
 原作 怎么肥事（Surge 适配：leoqyellow）
 https://github.com/ZenmoFeiShi/Qx
 */

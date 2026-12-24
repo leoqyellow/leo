@@ -2,7 +2,19 @@
 美的服务签到 · 青龙版
 cron: 10 9 * * *
 new Env('美的服务签到');
-环境变量 QL_MIDEA，格式见 README.md。仅执行定时任务。
+
+青龙环境变量  QL_MIDEA
+取值位置  美的服务小程序登录后，查看 getLoginInfo.do 响应或 mcsp.midea.com 的业务请求。
+必填内容  token 填响应 data.ucAccessToken，或请求头 ucAccessToken、userKey 的值。
+补充说明  refreshToken 对应 data.ucRefreshToken。若有 sukey、openId、unionId、uid，可保留 data 中的同名字段供续期使用。
+
+变量值示例（只粘贴下一行 JSON，替换示例值，不加外层引号）
+{"token":"示例","refreshToken":"示例"}
+
+已有 Surge 数据可用 midea_service_surge_v1。直接填该键保存的 JSON 对象，不要再套一层键名。
+仅使用本人凭据。青龙不会自动同步手机数据，请在面板填写，勿将真实值写入脚本。
+运行需要 Node.js 22+ 和同目录的 ql_runtime.js。
+
 原作 TG@ZenMoFiShi（Surge 适配：leoqyellow）
 https://github.com/ZenmoFeiShi/Qx
 */

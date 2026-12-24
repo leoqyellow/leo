@@ -2,7 +2,19 @@
 T3打车签到与福气任务 · 青龙版
 cron: 18 9 * * *
 new Env('T3打车签到与福气任务');
-环境变量 QL_T3，格式见 README.md。仅执行定时任务。
+
+青龙环境变量  QL_T3
+取值位置  T3 出行小程序的省钱中心，查看 passenger.t3go.cn 请求或 checkLogin 登录响应。
+必填内容  token 填请求头 token、网址参数 miniToken 或登录响应 data.token、data.accessToken 中的有效值。
+补充说明  refreshToken 取登录响应 data.refreshToken 或 data.refresh_token。cityCode 可填实际六位城市编码。
+
+变量值示例（只粘贴下一行 JSON，替换示例值，不加外层引号）
+{"token":"示例","refreshToken":"示例"}
+
+已有 Surge 数据可用 t3_surge_state_v1。直接填该键保存的 JSON 对象，不要再套一层键名。
+仅使用本人凭据。青龙不会自动同步手机数据，请在面板填写，勿将真实值写入脚本。
+运行需要 Node.js 22+ 和同目录的 ql_runtime.js。
+
 原作 TG@ZenMoFiShi（Surge 适配：leoqyellow）
 https://github.com/ZenmoFeiShi/Qx
 */

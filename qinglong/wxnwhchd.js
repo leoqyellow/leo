@@ -2,7 +2,19 @@
 皖小能与芜湖充换电签到 · 青龙版
 cron: 35 8 * * *
 new Env('皖小能与芜湖充换电签到');
-环境变量 QL_WXN，格式见 README.md。仅执行定时任务。
+
+青龙环境变量  QL_WXN
+取值位置  打开对应小程序并登录。皖小能使用 recharge-mobile/app，芜湖充换电使用 recharge-mini-program/mt。
+必填内容  皖小能放在 wxnm_qx_state_v1，芜湖充换电放在 wxn_qx_state_v1。ck 取请求头 Base-Auth 的令牌，皖小能也可用 x-recharge-auth 的 JWT。
+补充说明  只用一项时删除另一个对象。rt 对应本人的 refresh_token，device 对应 x-recharge-device。两个小程序的凭据不能混用。
+
+变量值示例（只粘贴下一行 JSON，替换示例值，不加外层引号）
+{"wxnm_qx_state_v1":{"ck":"示例","rt":"示例"},"wxn_qx_state_v1":{"ck":"示例","rt":"示例"}}
+
+已有 Surge 数据可用 wxnm_qx_state_v1、wxn_qx_state_v1。按示例保留外层键名。
+仅使用本人凭据。青龙不会自动同步手机数据，请在面板填写，勿将真实值写入脚本。
+运行需要 Node.js 22+ 和同目录的 ql_runtime.js。
+
 原作 TG@ZenMoFiShi（Surge 适配：leoqyellow）
 https://github.com/ZenmoFeiShi/Qx
 */
