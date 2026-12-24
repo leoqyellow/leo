@@ -12,8 +12,8 @@ Surge 适配：leoqyellow
 安装同目录的 teld.sgmodule 即可；手动配置如下：
 
 [Script]
-特来电 CK 捕获 = type=http-request, pattern=^https:\/\/sgi\.teld\.(?:cn|cc)\/api\/[Ii]nvoke, requires-body=1, max-size=1048576, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/teld.js, argument=mode=capture
-特来电签到 = type=cron, cronexp="25 8 * * *", wake-system=true, timeout=60, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/teld.js, argument=mode=task
+特来电 CK 捕获 = type=http-request, pattern=^https:\/\/sgi\.teld\.(?:cn|cc)\/api\/[Ii]nvoke, requires-body=1, max-size=1048576, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/teld.js, argument=mode=capture&notify={{{notify}}}
+特来电签到 = type=cron, cronexp="{{{minute}}} {{{hour}}} * * *", wake-system=true, timeout=60, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/teld.js, argument=mode=task&notify={{{notify}}}
 
 [MITM]
 hostname = %APPEND% sgi.teld.cn, sgi.teld.cc
@@ -49,6 +49,8 @@ function teldSave(state) {
 }
 
 function teldNotify(title, body) {
+    const arg = typeof $argument !== "undefined" ? String($argument || "") : "";
+    if (/(?:^|&)notify=0(?:&|$)/.test(arg)) return;
     $notification.post(TELD_NAME, title, body || "");
 }
 
