@@ -7,7 +7,7 @@ Surge 适配：leoqyellow
 
 说明：一点点奶茶（alittleTea+）小程序每日签到与连签天数奖励核对、自动补签（仅消耗已有次数、
 不自动下单）、订阅保持50积分领取与分享积分任务（周上限100积分），自动获取并用 openid+unionid
-自动刷新 CK。打开「1点点 alittleTea+」小程序进入我的/签到页一次完成凭证捕获，
+自动更新登录凭据。打开「1点点 alittleTea+」小程序进入我的/签到页一次完成凭证捕获，
 之后每天 08:38 自动签到。
 
 安装同目录的 alittle_sign.sgmodule 即可；手动配置如下：
@@ -255,7 +255,7 @@ function alCapture() {
     if (q.token && q.token.length >= 16 && now - (st.lastCapNotify || 0) >= 60000) {
       st.lastCapNotify = now;
       alSet(AL_STATE, st);
-      alNotify(AL_NAME, "CK 已获取", "登录凭证已自动保存，支持 token 失效自动刷新");
+      alNotify(AL_NAME, "登录凭据已保存", "登录过期后将尝试自动续期");
     }
     console.log("[" + AL_NAME + "] 捕获检查 token长度=" + (auth.token || "").length + " openid=" + (auth.openid ? "有" : "无") + " unionid=" + (auth.unionid ? "有" : "无"));
   } catch (e) {
@@ -644,7 +644,7 @@ function alMain() {
   var lines = [];
 
   if (!auth.token && !(auth.openid && auth.unionid)) {
-    alNotify(AL_NAME, "未获取到 CK", "请确认已加载重写并开启 MitM，打开「1点点 alittleTea+」小程序进入我的页面后再运行");
+    alNotify(AL_NAME, "尚未获取登录凭据", "请打开「1点点 alittleTea+」小程序，进入「我的」");
     finish();
     return;
   }
@@ -654,13 +654,13 @@ function alMain() {
 
   pre.then(function (r) {
     if (!r.ok && !c.ctx.token) {
-      alNotify(AL_NAME, "CK 失效且刷新失败", r.errMsg || "请重新打开「1点点 alittleTea+」小程序更新 CK");
+      alNotify(AL_NAME, "登录过期，自动续期失败", r.errMsg || "请重新打开「1点点 alittleTea+」小程序更新登录凭据");
       finish();
       return null;
     }
     return c.detail().then(function (d0) {
       if (!d0.ok) {
-        alNotify(AL_NAME, "登录态校验失败", (d0.errMsg || "无效的token") + "；请打开一次「1点点 alittleTea+」小程序刷新 CK");
+        alNotify(AL_NAME, "登录态校验失败", (d0.errMsg || "无效的token") + "；请打开一次「1点点 alittleTea+」小程序更新登录凭据");
         finish();
         return null;
       }
@@ -713,7 +713,6 @@ function alMode() {
       if (/(?:^|&)capture=0(?:&|$)/.test(arg)) $done({});
       else alCapture();
     } else {
-      if (alMode() === "capture") console.log("[" + AL_NAME + "] 手动运行无请求可捕获，改为执行签到");
       alMain();
     }
   } catch (e) {

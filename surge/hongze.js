@@ -142,12 +142,11 @@ if (surgeMode === "capture" && surgeHasRequest && !surgeCaptureEnabled) {
     $done({});
   }
 } else {
-  if (surgeMode === "capture") console.log("【洪泽论坛】手动运行无请求可捕获，改为执行签到");
   const accounts = readAccounts();
   const uids = Object.keys(accounts);
 
   if (uids.length === 0) {
-    surgeNotify("洪泽论坛签到", "⚠️ 未获取到账号", "请先打开App进入「我的」页面触发获取");
+    surgeNotify("洪泽论坛签到", "尚未添加账号", "请打开洪泽论坛 App 的「我的」页面");
     console.log("【洪泽论坛】无账号，无法执行签到");
     $done();
     return;

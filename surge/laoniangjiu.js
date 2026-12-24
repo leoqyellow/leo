@@ -161,8 +161,8 @@ function lnjSetToken(st, token, fromLogin) {
     const tok = String(token || "").trim();
     if (!tok) return false;
     if (tok === st.token) {
-        lnjLog("CK 已获取（未变化）（" + tok.length + " 位）");
-        __surgeCkNotify(st, lnjSave, lnjNotify, "CK 获取成功", "登录态已保存，每日自动签到");
+        lnjLog("登录凭据已保存（未变化）（" + tok.length + " 位）");
+        __surgeCkNotify(st, lnjSave, lnjNotify, "登录凭据已保存", "之后将每天自动签到");
         return false;
     }
     const had = !!st.token;
@@ -170,9 +170,9 @@ function lnjSetToken(st, token, fromLogin) {
     st.updatedAt = Date.now();
     if (fromLogin) st.loginAt = Date.now();
     lnjSave(st);
-    lnjLog((had ? "CK 已自动刷新" : "CK 获取成功") + "（" + tok.length + " 位）");
-    if (had) __surgeCkNotify(st, lnjSave, lnjNotify, "CK 已自动刷新", "登录态已更新，每日自动签到");
-    else __surgeCkNotify(st, lnjSave, lnjNotify, "CK 获取成功", "登录态已自动保存，每日自动签到");
+    lnjLog((had ? "登录凭据已更新" : "登录凭据已保存") + "（" + tok.length + " 位）");
+    if (had) __surgeCkNotify(st, lnjSave, lnjNotify, "登录凭据已更新", "之后将使用新凭据签到");
+    else __surgeCkNotify(st, lnjSave, lnjNotify, "登录凭据已保存", "之后将每天自动签到");
     return true;
 }
 
@@ -192,15 +192,15 @@ function lnjCaptureRequest() {
         st.token = tok;
         st.updatedAt = Date.now();
         lnjSave(st);
-        lnjLog((had ? "CK 已自动刷新" : "CK 获取成功") + "（" + tok.length + " 位）");
-        if (had) __surgeCkNotify(st, lnjSave, lnjNotify, "CK 已自动刷新", "登录态已更新，每日自动签到");
-        else __surgeCkNotify(st, lnjSave, lnjNotify, "CK 获取成功", "登录态已自动保存，每日自动签到");
+        lnjLog((had ? "登录凭据已更新" : "登录凭据已保存") + "（" + tok.length + " 位）");
+        if (had) __surgeCkNotify(st, lnjSave, lnjNotify, "登录凭据已更新", "之后将使用新凭据签到");
+        else __surgeCkNotify(st, lnjSave, lnjNotify, "登录凭据已保存", "之后将每天自动签到");
         return;
     }
     if (changed) lnjSave(st);
     if (tok) {
-        lnjLog("CK 已获取（未变化）（" + tok.length + " 位）");
-        __surgeCkNotify(st, lnjSave, lnjNotify, "CK 获取成功", "登录态已保存，每日自动签到");
+        lnjLog("登录凭据已保存（未变化）（" + tok.length + " 位）");
+        __surgeCkNotify(st, lnjSave, lnjNotify, "登录凭据已保存", "之后将每天自动签到");
     }
 }
 
@@ -314,7 +314,7 @@ async function lnjTask() {
     const st = lnjLoad();
     const now = lnjCstNow();
     if (!st.token) {
-        lnjNotify("尚未获取 CK", "请打开老娘舅中式快餐小程序首页一次，自动获取登录态");
+        lnjNotify("尚未获取登录凭据", "请打开老娘舅中式快餐小程序首页一次，自动获取登录态");
         return;
     }
     const appid = st.appid || LNJ_APPID;
@@ -322,11 +322,11 @@ async function lnjTask() {
     let stats = await lnjPost(st, "/cmk-center/sign/userSignStatistics", { activityId: activityId, appid: appid });
     if (!lnjOk(stats)) {
         if (lnjAuthError(stats)) {
-            lnjLog("CK 已失效：" + (stats.message || stats.code));
+            lnjLog("登录已过期：" + (stats.message || stats.code));
             if (st.lastAuthNotify !== now.day) {
                 st.lastAuthNotify = now.day;
                 lnjSave(st);
-                lnjNotify("CK 已失效", "请打开老娘舅中式快餐小程序首页一次，重新登录");
+                lnjNotify("登录已过期", "请打开老娘舅中式快餐小程序首页一次，重新登录");
             }
             return;
         }
@@ -366,11 +366,11 @@ async function lnjTask() {
             });
             lnjLog("签到成功" + (gain ? " +" + lnjFmt(gain) + " 积分" : ""));
         } else if (lnjAuthError(act)) {
-            lnjLog("CK 已失效：" + (act.message || act.code));
+            lnjLog("登录已过期：" + (act.message || act.code));
             if (st.lastAuthNotify !== now.day) {
                 st.lastAuthNotify = now.day;
                 lnjSave(st);
-                lnjNotify("CK 已失效", "请打开老娘舅中式快餐小程序首页一次，重新登录");
+                lnjNotify("登录已过期", "请打开老娘舅中式快餐小程序首页一次，重新登录");
             }
             return;
         } else if (/已签/.test(String(act.message || ""))) {
@@ -456,7 +456,6 @@ if (__surgeMode() === "capture" && (__surgeHasRequest || __surgeHasResponse)) {
     }
     $done({});
 } else {
-    if (__surgeMode() === "capture") lnjLog("手动运行无请求可捕获，改为执行签到");
     lnjTask().catch(err => {
         const msg = (err && (err.message || err.error)) || String(err || "未知错误");
         lnjLog("任务失败：" + msg);

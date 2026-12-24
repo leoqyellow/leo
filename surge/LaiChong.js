@@ -216,7 +216,7 @@ async function lcFinishTask(auth, task, isVideo) {
 async function lcRun() {
     const auth = lcLoad();
     if (!auth.authorization || !auth.openid) {
-        lcNotify("尚未获取 CK", "请打开莱充小程序，进入积分任务页面");
+        lcNotify("尚未获取登录凭据", "请打开莱充小程序，进入积分任务页面");
         return;
     }
     const lines = [];
@@ -225,7 +225,7 @@ async function lcRun() {
     try {
         beforePoints = lcPoints(await lcApi(auth, "/task/pointsInfo", {}));
     } catch (e) {
-        if (lcMaybeExpired(e)) { lcNotify("CK 已失效", "请重新打开莱充小程序积分页"); return; }
+        if (lcMaybeExpired(e)) { lcNotify("登录已过期", "请重新打开莱充小程序积分页"); return; }
         throw e;
     }
 
@@ -251,7 +251,7 @@ async function lcRun() {
             lines.push("签到：未找到签到任务");
         }
     } catch (e) {
-        if (lcMaybeExpired(e)) { lcNotify("CK 已失效", "请重新打开莱充小程序积分页"); return; }
+        if (lcMaybeExpired(e)) { lcNotify("登录已过期", "请重新打开莱充小程序积分页"); return; }
         lines.push("签到：" + lcError(e));
         hasError = true;
     }
@@ -329,8 +329,8 @@ function lcCapture() {
                 ckNotifyAt: shouldNotify ? now : old.ckNotifyAt
             };
             lcSave(next);
-            if (shouldNotify) lcNotify("CK 已保存", "授权信息已更新，每日任务将自动执行");
-            else console.log("[莱充] CK 已更新（通知节流）");
+            if (shouldNotify) lcNotify("登录凭据已保存", "授权信息已更新，每日任务将自动执行");
+            else console.log("[莱充] 登录凭据已更新（通知节流）");
         }
     } catch (e) { console.log("[莱充] CK 保存失败：" + lcError(e)); }
 }
@@ -339,6 +339,5 @@ if (__surgeMode(lcIsRequest) === "capture" && lcIsRequest) {
     if (__surgeCaptureEnabled()) lcCapture();
     $done({});
 } else {
-    if (__surgeMode(false) === "capture") console.log("[莱充] 手动运行无请求可捕获，改为执行签到任务");
     lcRun().catch(e => lcNotify("任务异常", lcError(e))).then(() => $done(), () => $done());
 }

@@ -1,9 +1,9 @@
 #!name=拼多多打卡
-#!desc=拼多多百亿补贴会员每日打卡与消费券点亮。打开拼多多 → 百亿补贴会员页（打卡页）一次自动获取 CK（消费券点亮还需打开消费券页一次），之后每天按设定时间自动打卡。需开启 MitM 并信任证书。
+#!desc=在拼多多打开百亿补贴会员打卡页。之后每天自动打卡并尝试点亮消费券。首次使用前，请开启 MitM 并信任证书。
 #!author=TG@ZenMoFiShi（Surge 适配：leoqyellow）
 #!homepage=https://github.com/leoqyellow/leo/tree/main/surge
 #!arguments=hour:8,minute:18,notify:1,capture:1
-#!arguments-desc=hour：每天打卡的小时（0-23）。minute：每天打卡的分钟（0-59）。notify：通知开关，1 开、0 关（关掉后打卡成功/失败都不弹通知）。capture：获取 CK 开关，1 开、0 关（CK 已获取后可关掉，不再捕获/更新登录态）。
+#!arguments-desc=每天的运行时间由 hour（0–23 时）和 minute（0–59 分）设置。notify 控制通知，capture 控制是否从应用获取新凭据。1 开启，0 关闭。关闭 capture 后仍可使用已保存的凭据签到。
 
 [Script]
 拼多多 CK 捕获 = type=http-request, pattern=^https:\/\/m\.pinduoduo\.net\/, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/pdddk.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}

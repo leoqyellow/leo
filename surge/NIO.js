@@ -147,7 +147,7 @@ if (__surgeIsCapture()) {
       const now = Date.now();
       const lastNotice = Number($persistentStore.read(NIO_AUTH + "_ck_notify_at") || 0);
       if (changed || now - lastNotice >= 60000) {
-        __surgeNotify(NIO_NAME, changed ? "凭据获取成功" : "凭据已确认", "已保存 Authorization，可执行自动任务");
+        __surgeNotify(NIO_NAME, changed ? "登录凭据已保存" : "凭据已确认", "之后将每天签到并执行商城任务");
         $persistentStore.write(String(now), NIO_AUTH + "_ck_notify_at");
       }
     }
@@ -157,7 +157,6 @@ if (__surgeIsCapture()) {
   $done({});
   }
 } else {
-  if (__surgeMode() === "capture") console.log("[蔚来] 手动运行无请求可捕获，改为执行签到任务");
   (async () => {
     const auth = $persistentStore.read(NIO_AUTH) || "";
     const ua = $persistentStore.read(NIO_UA) || "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 NIOAppCN/6.11.1";

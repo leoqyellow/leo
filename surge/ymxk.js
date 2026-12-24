@@ -189,8 +189,8 @@ function ymxkCaptureRequest() {
     if (!m) return;
     const tok = m[1];
     if (tok === st.token) {
-        ymxkLog("CK 已获取（未变化）（" + tok.length + " 位）");
-        __surgeCkNotify(st, ymxkSave, ymxkNotify, "CK 获取成功", "登录凭证已保存，每日自动签到");
+        ymxkLog("登录凭据已保存（未变化）（" + tok.length + " 位）");
+        __surgeCkNotify(st, ymxkSave, ymxkNotify, "登录凭据已保存", "之后将每天自动签到");
         return;
     }
     const had = !!st.token;
@@ -198,9 +198,9 @@ function ymxkCaptureRequest() {
     st.tokenAt = Date.now();
     st.expiresAt = 0;
     ymxkSave(st);
-    ymxkLog((had ? "CK 已更新" : "CK 获取成功") + "（" + tok.length + " 位）");
-    if (had) __surgeCkNotify(st, ymxkSave, ymxkNotify, "CK 已更新", "已自动捕获新的登录凭证");
-    else __surgeCkNotify(st, ymxkSave, ymxkNotify, "CK 获取成功", "登录凭证已自动保存，每日自动签到");
+    ymxkLog((had ? "登录凭据已更新" : "登录凭据已保存") + "（" + tok.length + " 位）");
+    if (had) __surgeCkNotify(st, ymxkSave, ymxkNotify, "登录凭据已更新", "之后将使用新凭据签到");
+    else __surgeCkNotify(st, ymxkSave, ymxkNotify, "登录凭据已保存", "之后将每天自动签到");
 }
 
 function ymxkCaptureResponse() {
@@ -246,8 +246,8 @@ function ymxkCaptureResponse() {
     if (changed) ymxkSave(st);
     if (tokRaw) {
         ymxkLog("登录响应捕获 CK" + (tokenChanged ? "" : "（未变化）") + "（" + String(st.token || "").length + " 位）");
-        if (tokenChanged) __surgeCkNotify(st, ymxkSave, ymxkNotify, "CK 已更新", "登录响应已自动保存登录凭证");
-        else __surgeCkNotify(st, ymxkSave, ymxkNotify, "CK 获取成功", "登录凭证已保存，每日自动签到");
+        if (tokenChanged) __surgeCkNotify(st, ymxkSave, ymxkNotify, "登录凭据已更新", "之后将使用新凭据签到");
+        else __surgeCkNotify(st, ymxkSave, ymxkNotify, "登录凭据已保存", "之后将每天自动签到");
     }
 }
 
@@ -293,7 +293,7 @@ function ymxkRequest(st, method, path, body, useAuth) {
 
 async function ymxkRefreshByMobile(st) {
     if (!st.phone) {
-        ymxkLog("缺少手机号，无法自动刷新 CK");
+        ymxkLog("缺少手机号，无法自动更新登录凭据");
         return false;
     }
     let res;
@@ -303,7 +303,7 @@ async function ymxkRefreshByMobile(st) {
             openid: String(st.openid || "")
         }, false);
     } catch (e) {
-        ymxkLog("自动刷新 CK 请求失败：" + ((e && e.message) || e));
+        ymxkLog("自动更新登录凭据 请求失败：" + ((e && e.message) || e));
         return false;
     }
     const j = res.json || {};
@@ -317,15 +317,15 @@ async function ymxkRefreshByMobile(st) {
         if (tok !== old) {
             st.tokenChangedAt = Date.now();
             ymxkSave(st);
-            ymxkLog("自动刷新 CK 成功（新凭证）");
-            ymxkNotify("CK 已自动刷新", "已自动获取新的登录凭证");
+            ymxkLog("自动更新登录凭据 成功（新凭证）");
+            ymxkNotify("登录凭据已更新", "之后将使用新凭据签到");
         } else {
             ymxkSave(st);
-            ymxkLog("自动刷新 CK 成功（凭证未变化）");
+            ymxkLog("自动更新登录凭据 成功（凭证未变化）");
         }
         return true;
     }
-    ymxkLog("自动刷新 CK 失败：" + (j.message || j.msg || ("HTTP " + res.status)));
+    ymxkLog("自动更新登录凭据 失败：" + (j.message || j.msg || ("HTTP " + res.status)));
     return false;
 }
 
@@ -343,14 +343,14 @@ function ymxkNotifyAuthDead(st, ctx, detail) {
     if (st.lastAuthNotify === ctx.day) return;
     st.lastAuthNotify = ctx.day;
     ymxkSave(st);
-    ymxkNotify("CK 已失效", "请打开悦马星空小程序一次以重新登录" + (detail ? "（" + detail + "）" : ""));
+    ymxkNotify("登录已过期", "请打开悦马星空小程序一次以重新登录" + (detail ? "（" + detail + "）" : ""));
 }
 
 function ymxkNotifyNoToken(st, ctx) {
     if (st.lastAuthNotify === ctx.day) return;
     st.lastAuthNotify = ctx.day;
     ymxkSave(st);
-    ymxkNotify("尚未获取 CK", "请打开悦马星空小程序（我的页）一次，自动获取登录凭证");
+    ymxkNotify("尚未获取登录凭据", "请打开悦马星空小程序（我的页）一次，自动获取登录凭证");
 }
 
 async function ymxkTask() {
@@ -454,7 +454,7 @@ async function ymxkTask() {
         lines.push("✅ 今日已签到");
     }
     lines.push("当前积分：" + (points === null ? "查询失败" : ymxkFmt(points)));
-    if (st.expiresAt) lines.push("CK 有效期至：" + ymxkTimeText(st.expiresAt));
+    if (st.expiresAt) lines.push("凭据有效期至：" + ymxkTimeText(st.expiresAt));
 
     const body = lines.join("\n");
     ymxkLog(body.replace(/\n/g, " | "));
@@ -475,7 +475,6 @@ if (__surgeMode() === "capture" && (__surgeHasRequest || __surgeHasResponse)) {
     }
     $done({});
 } else {
-    if (__surgeMode() === "capture") ymxkLog("手动运行无请求可捕获，改为执行签到");
     ymxkTask().catch(err => {
         const msg = (err && (err.message || err.error)) || String(err || "未知错误");
         ymxkLog("任务失败：" + msg);

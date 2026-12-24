@@ -176,7 +176,7 @@ function doCapture() {
   const ckDue = surgeCkDue(prev && prev.ckNotifyAt);
   saved.ckNotifyAt = ckDue ? Date.now() : ((prev && prev.ckNotifyAt) || 0);
   writeStore(saved);
-  if (ckDue) notify("万象星签到", changed ? "参数已更新 ✅" : "参数已捕获 ✅", "商场 " + saved.mallNo + " · token 已保存，可定时签到");
+  if (ckDue) notify("万象星签到", changed ? "签到参数已更新" : "签到参数已保存", "商场 " + saved.mallNo + " · 之后将每天自动签到");
   passthrough();
 }
 
@@ -216,7 +216,7 @@ function b64encode(str) {
 function doSign() {
   const cfg = readStore();
   if (!cfg || !cfg.token) {
-    notify("万象星签到", "未抓到参数 ❌", "请先打开万象星App进入签到页，让代理捕获参数");
+    notify("万象星签到", "尚未保存签到参数", "请在一点万象 App 打开万象星签到页");
     finish();
     return;
   }
@@ -258,9 +258,9 @@ function doSign() {
     } else if (r.message && r.message.indexOf("已签到") >= 0) {
       notify("万象星签到", "今日已签到 ✅", r.message);
     } else if (r.message && (r.message.indexOf("频繁") >= 0 || r.message.indexOf("稍后") >= 0)) {
-      notify("万象星签到", "请求频繁 ⏳", r.message + "（今日大概率已签到，稍后再看）");
+      notify("万象星签到", "请求频繁 ⏳", r.message + "，请稍后查看签到状态");
     } else if (r.code === 401 || (r.message && (r.message.indexOf("登录") >= 0 || r.message.indexOf("token") >= 0))) {
-      notify("万象星签到", "登录态失效 ❌", "请重新打开App进签到页刷新参数");
+      notify("万象星签到", "登录态失效 ❌", "请在一点万象 App 重新打开万象星签到页");
     } else {
       notify("万象星签到", "签到失败 ❌", "code=" + r.code + " " + (r.message || ""));
     }
@@ -272,6 +272,5 @@ if (surgeMode === "capture" && surgeHasRequest && $request.url) {
   if (surgeCaptureEnabled) doCapture();
   else passthrough();
 } else {
-  if (surgeMode === "capture") console.log("【一点万象】手动运行无请求可捕获，改为执行签到");
   doSign();
 }

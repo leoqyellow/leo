@@ -555,8 +555,8 @@ function xxcdSaveAuth(next, notify) {
   const old = xxcdLoadAuth();
   $persistentStore.write(JSON.stringify(next), XXCD_AUTH_KEY);
   if (notify) {
-    const title = !old.token ? "登录凭据获取成功" : (old.token !== next.token ? "登录凭据已更新" : "登录凭据已确认");
-    __surgeNotify(XXCD_NAME, title, "CK 有效期至 " + xxcdFmtDate(next.expireTime) + "，可执行每日任务");
+    const title = !old.token ? "登录凭据已保存" : (old.token !== next.token ? "登录凭据已更新" : "登录凭据已确认");
+    __surgeNotify(XXCD_NAME, title, "凭据有效期至 " + xxcdFmtDate(next.expireTime) + "，可执行每日任务");
   }
 }
 
@@ -648,7 +648,7 @@ function xxcdFmtPoints(v) {
 async function xxcdRun() {
   let auth = xxcdLoadAuth();
   if (!auth || !auth.token) {
-    __surgeNotify(XXCD_NAME, "尚未获取登录凭据", "请打开星星充电小程序并进入「星积分」页面，Surge 会自动保存 CK");
+    __surgeNotify(XXCD_NAME, "尚未获取登录凭据", "请打开星星充电小程序并进入「星积分」页面，Surge 会自动保存登录凭据");
     return;
   }
   let refreshed = false;
@@ -661,7 +661,7 @@ async function xxcdRun() {
   }
   const exp = Number(auth.expireTime) || xxcdTokenExpireMs(auth.token);
   if (!exp || exp <= Date.now()) {
-    __surgeNotify(XXCD_NAME, "登录凭据已过期", "请打开星星充电小程序并进入「星积分」页面，Surge 会自动更新 CK");
+    __surgeNotify(XXCD_NAME, "登录凭据已过期", "请打开星星充电小程序并进入「星积分」页面，Surge 会自动更新登录凭据");
     return;
   }
   auth.expireTime = exp;
@@ -818,9 +818,9 @@ async function xxcdRun() {
   const diff = pointsAfter - pointsBefore;
   lines.push("积分：" + xxcdFmtPoints(pointsBefore) + " → " + xxcdFmtPoints(pointsAfter) + (diff ? "（" + (diff > 0 ? "+" : "") + xxcdFmtPoints(diff) + "）" : ""));
   const daysLeft = Math.floor((exp - Date.now()) / 86400000);
-  if (refreshed) lines.push("CK：已自动续期");
-  if (daysLeft <= 2) lines.push("CK 将于 " + xxcdFmtDate(exp) + " 过期，请打开星星充电小程序自动更新");
-  else lines.push("CK 有效期至 " + xxcdFmtDate(exp));
+  if (refreshed) lines.push("登录已自动续期");
+  if (daysLeft <= 2) lines.push("凭据将于 " + xxcdFmtDate(exp) + " 过期，请打开星星充电小程序自动更新");
+  else lines.push("凭据有效期至 " + xxcdFmtDate(exp));
 
   let title;
   if (diff > 0) title = "任务完成 +" + xxcdFmtPoints(diff) + " 积分";
@@ -839,14 +839,13 @@ if (__surgeIsCapture()) {
   }
   $done({});
 } else {
-  if (__surgeMode() === "capture") console.log("[星星充电] 手动运行无请求可捕获，改为执行签到任务");
   (async () => {
     try {
       await xxcdRun();
     } catch (e) {
       console.log(XXCD_NAME + " 执行失败：" + (e.message || e));
       if (e.xxcdAuthExpired) {
-        __surgeNotify(XXCD_NAME, "登录凭据已失效", "请打开星星充电小程序并进入「星积分」页面，Surge 会自动更新 CK");
+        __surgeNotify(XXCD_NAME, "登录凭据已失效", "请打开星星充电小程序并进入「星积分」页面，Surge 会自动更新登录凭据");
       } else {
         __surgeNotify(XXCD_NAME, "执行失败", String(e.message || e));
       }

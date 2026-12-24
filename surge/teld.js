@@ -505,8 +505,8 @@ function teldCapture() {
     teldLog("CK " + (tokenUpdated ? "已更新" : changed ? "已保存" : "已获取（未变化）") + (first ? "（首次）" : ""));
     if (shouldNotify) {
         const chosen = teldChosenName(st);
-        if (chosen) teldNotify("CK 获取成功", "按小程序里的奖品打卡：" + chosen + "\n每日自动签到并刷新凭证");
-        else teldNotify("CK 获取成功", "登录态已保存\n请打开小程序 →「我的」→「签到」选好奖品并开始打卡，之后每天自动签这一个");
+        if (chosen) teldNotify("登录凭据已保存", "当前打卡奖品：" + chosen + "\n每日自动签到并刷新凭证");
+        else teldNotify("登录凭据已保存", "请在小程序「我的 → 签到」选择奖品并开始打卡");
     }
 }
 
@@ -633,7 +633,7 @@ async function teldActivityList(state, clientId) {
 async function teldTask() {
     const state = teldLoad();
     if (!state.telda || !state.teldb) {
-        teldNotify("尚未获取 CK", "请打开特来电小程序 → 我的 → 签到，进入签到页一次后自动获取");
+        teldNotify("尚未获取登录凭据", "请打开特来电小程序 → 我的 → 签到，进入签到页一次后自动获取");
         return;
     }
     const clientId = teldClientId(state);
@@ -728,12 +728,11 @@ if (teldMode() === "capture" && TELD_HAS_REQUEST) {
     }
     $done({});
 } else {
-    if (teldMode() === "capture") teldLog("手动运行无请求可捕获，改为执行签到");
     teldTask().catch(err => {
         const msg = teldError(err);
         teldLog("任务失败：" + msg);
         if (/缺少刷新凭证|登录凭证格式异常/.test(msg) || teldIsAuthError(msg)) {
-            teldNotify("CK 已失效", "请打开特来电小程序 → 我的 → 签到，重新进入签到页一次");
+            teldNotify("登录已过期", "请打开特来电小程序 → 我的 → 签到，重新进入签到页一次");
         } else {
             teldNotify("签到失败", msg.slice(0, 120));
         }

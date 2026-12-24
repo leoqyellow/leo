@@ -1,9 +1,9 @@
 #!name=QQ音乐 签到与金币领奖
-#!desc=QQ音乐签到与金币领奖。进入金币签到页完成 CK 捕获，之后每 5 分钟自动检查一轮（原版固定频率，不可改时间），只领取已可领的奖励。需开启 MitM 并信任证书。
+#!desc=在 QQ 音乐打开金币签到页。每 5 分钟检查签到状态，只领取已可领取的奖励。首次使用前，请开启 MitM 并信任证书。
 #!author=TG@ZenMoFiShi（Surge 适配：leoqyellow）
 #!homepage=https://github.com/leoqyellow/leo/tree/main/surge
 #!arguments=notify:1,capture:1
-#!arguments-desc=notify：通知开关，1 开、0 关（关掉后签到成功/失败都不弹通知）。capture：获取 CK 开关，1 开、0 关（CK 已获取后可关掉，不再捕获/更新登录态）。
+#!arguments-desc=固定每 5 分钟检查一次。notify 控制通知，capture 控制是否从应用获取新凭据。1 开启，0 关闭。关闭 capture 后仍可使用已保存的凭据签到。
 
 [Script]
 QQ音乐 CK 捕获 = type=http-request, pattern=^https:\/\/u6\.y\.qq\.com\/cgi-bin\/musics\.fcg\?(?:[^&]*&)*_webcgikey=GetSignInSummary(?:_[A-Za-z0-9_]+)?(?:&|$), requires-body={{{capture}}}, max-size=1048576, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/qqmusic.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}

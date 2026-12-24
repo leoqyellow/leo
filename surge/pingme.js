@@ -306,7 +306,7 @@ async function pmExecute(id, account, store) {
 async function pmTask() {
   const store = pmLoad();
   const ids = Object.keys(store);
-  if (!ids.length) { pmNotify('需要重新获取 CK', '打开「我的」页，等待余额加载完成'); return; }
+  if (!ids.length) { pmNotify('尚未获取登录凭据', '打开「我的」页，等待余额加载完成'); return; }
   const output = [];
   for (let i = 0; i < ids.length; i++) {
     const account = store[ids[i]];
@@ -357,11 +357,10 @@ if (surgeMode === 'capture' && (surgeHasRequest || surgeHasResponse) && !surgeCa
     const ckDue = surgeCkDue($persistentStore.read(PM_STORE + '_ck_notify_at'));
     if (ckDue) {
       $persistentStore.write(String(Date.now()), PM_STORE + '_ck_notify_at');
-      pmNotify('CK 已获取', `${account.label}\n账号数：${Object.keys(store).length}`);
-    } else console.log(`[PingMe] CK 已更新（通知节流中）：${account.label}`);
-  } catch (e) { pmNotify('CK 获取失败', pmError(e)); }
+      pmNotify('登录凭据已保存', `${account.label}\n账号数：${Object.keys(store).length}`);
+    } else console.log(`[PingMe] 登录凭据已更新（通知节流中）：${account.label}`);
+  } catch (e) { pmNotify('获取登录凭据失败', pmError(e)); }
   $done({});
 } else {
-  if (surgeMode === 'capture') console.log('[PingMe] 手动运行无请求可捕获，改为执行签到');
   pmTask().catch(e => pmNotify('任务异常', pmError(e))).then(() => $done(), () => $done());
 }

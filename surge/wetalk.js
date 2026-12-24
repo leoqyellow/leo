@@ -297,7 +297,7 @@ async function wtExecute(id, account, store) {
 async function wtTask() {
   const store = wtLoad();
   const ids = Object.keys(store);
-  if (!ids.length) { wtNotify('需要重新获取 CK', '打开「我的」页，等待余额加载完成'); return; }
+  if (!ids.length) { wtNotify('尚未获取登录凭据', '打开「我的」页，等待余额加载完成'); return; }
   const output = [];
   for (let i = 0; i < ids.length; i++) {
     const account = store[ids[i]];
@@ -350,9 +350,9 @@ function wtCaptureRequest() {
     account.ckNotifyAt = shouldNotify ? now : old.ckNotifyAt;
     store[id] = account;
     wtSave(store);
-    if (shouldNotify) wtNotify('CK 已获取', `${account.label}\n账号数：${Object.keys(store).length}`);
+    if (shouldNotify) wtNotify('登录凭据已保存', `${account.label}\n账号数：${Object.keys(store).length}`);
     else console.log(`[WeTalk] CK 已静默更新：${account.label}（通知节流）`);
-  } catch (e) { wtNotify('CK 获取失败', wtError(e)); }
+  } catch (e) { wtNotify('获取登录凭据失败', wtError(e)); }
 }
 if (__surgeMode(wtIsRequest || wtIsResponse) === 'capture' && (wtIsRequest || wtIsResponse)) {
   if (__surgeCaptureEnabled()) {
@@ -360,6 +360,5 @@ if (__surgeMode(wtIsRequest || wtIsResponse) === 'capture' && (wtIsRequest || wt
   }
   $done({});
 } else {
-  if (__surgeMode(false) === 'capture') console.log('[WeTalk] 手动运行无请求可捕获，改为执行签到任务');
   wtTask().catch(e => wtNotify('任务异常', wtError(e))).then(() => $done(), () => $done());
 }

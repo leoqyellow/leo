@@ -230,7 +230,7 @@ async function capture() {
         const ckShouldNotify = ckNow - (Number(old.ck_notify_at) || 0) >= 60000;
         if (ckShouldNotify) data.ck_notify_at = ckNow;
         if (write(QK, data) === false) throw problem('登录状态保存失败');
-        if (ckShouldNotify) __surgeNotify('QQ音乐 · ' + VERSION, 'CK 获取成功', '登录状态已保存，每 5 分钟自动检查签到与领奖');
+        if (ckShouldNotify) __surgeNotify('QQ音乐 · ' + VERSION, '登录凭据已保存', '每 5 分钟检查一次签到和领奖状态');
         qlog("凭证", changed ? "登录材料已更新" : "登录材料已校验");
         qlog("凭证", data.refresh_key ? "自动续期材料完整" : "缺少 refresh_key");
     }
@@ -646,7 +646,7 @@ function today(value) {
 async function run() {
     const data = read(QK, null);
     if (!data || !data.uin || !data.authst) {
-        __surgeNotify('QQ音乐 · ' + VERSION,'没有本机登录状态','开启本模块后，重开 QQ 音乐进入金币签到页一次');
+        __surgeNotify('QQ音乐 · ' + VERSION,'尚未获取登录凭据','开启本模块后，重开 QQ 音乐进入金币签到页一次');
         return;
     }
     started = Date.now(); day = businessDay();
@@ -775,7 +775,6 @@ if (__surgeMode(__qqHasRequest) === 'capture' && __qqHasRequest) {
         capture().catch(() => console.log('[QQMusic] 本机登录状态未更新')).finally(() => $done({}));
     } else $done({});
 } else {
-    if (__surgeMode(false) === 'capture') console.log('[QQMusic] 手动运行无请求可捕获，改为执行签到任务');
     run().catch(e => {
         qlog('异常',errText(e));
         __surgeNotify('QQ音乐 · ' + VERSION, '本轮中止', errText(e));

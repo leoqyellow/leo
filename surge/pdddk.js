@@ -293,8 +293,8 @@ function pddCaptureRequest(req) {
     const hasCk = !!(hdrToken || cookieMap.PDDAccessToken || (st.token && Object.keys(cookieMap).length));
     if (hasCk && st.token) {
         pddLog("CK 已" + (tokenChanged ? (oldToken ? "更新" : "获取") : "获取（未变化）") + "，Cookie 项数=" + Object.keys(st.cookies || {}).length + "，anti-token=" + (st.antiToken ? "有" : "无"));
-        if (tokenChanged && oldToken) __surgeCkNotify(st, pddSave, pddNotify, "CK 已更新", "已捕获新的登录凭证");
-        else __surgeCkNotify(st, pddSave, pddNotify, "CK 获取成功", "登录凭证已保存，每日自动打卡");
+        if (tokenChanged && oldToken) __surgeCkNotify(st, pddSave, pddNotify, "登录凭据已更新", "之后将使用新凭据打卡");
+        else __surgeCkNotify(st, pddSave, pddNotify, "登录凭据已保存", "之后将每天自动打卡");
     }
 }
 
@@ -430,11 +430,11 @@ let pddAuthFailed = false;
 async function pddSignCron() {
     const st = pddLoad();
     if (!st.token && !st.uid) {
-        pddNotify("未获取到 CK", "请先打开拼多多 → 百亿补贴会员页（打卡页）一次，自动获取登录凭证");
+        pddNotify("尚未获取登录凭据", "请先打开拼多多 → 百亿补贴会员页（打卡页）一次，自动获取登录凭证");
         return;
     }
     if (!st.token || !st.uid) {
-        pddNotify("CK 不完整", "缺少 " + (!st.token ? "PDDAccessToken" : "pdd_user_id") + "，请打开拼多多百亿补贴会员页一次");
+        pddNotify("登录凭据不完整", "缺少 " + (!st.token ? "PDDAccessToken" : "pdd_user_id") + "，请打开拼多多百亿补贴会员页一次");
         return;
     }
     pddLog("开始：uid=" + st.uid + "，token 长度=" + st.token.length);
@@ -450,7 +450,7 @@ async function pddSignCron() {
 
     if (pddIsAuthFail(indexRes.json)) {
         pddAuthFailed = true;
-        pddNotify("拼多多 CK 已失效", "请打开拼多多 App 或百亿补贴会员打卡页一次，自动捕获新的 CK");
+        pddNotify("拼多多 登录已过期", "请打开拼多多 App 或百亿补贴会员打卡页一次，自动保存新凭据");
         return;
     }
     if (!indexRes.json || indexRes.json.success === false) {
@@ -496,7 +496,7 @@ async function pddSignCron() {
 
     if (pddIsAuthFail(signRes.json)) {
         pddAuthFailed = true;
-        pddNotify("拼多多 CK 已失效", "请打开拼多多 App 或百亿补贴会员打卡页一次，自动捕获新的 CK");
+        pddNotify("拼多多 登录已过期", "请打开拼多多 App 或百亿补贴会员打卡页一次，自动保存新凭据");
         return;
     }
     if (!signRes.json || signRes.json.success === false) {
@@ -894,7 +894,6 @@ if (__surgeMode() === "capture" && (__surgeHasRequest || __surgeHasResponse)) {
     }
     $done({});
 } else {
-    if (__surgeMode() === "capture") pddLog("手动运行无请求可捕获，改为执行打卡");
     pddCron().catch(e => {
         pddLog("cron 异常：" + pddError(e));
         pddNotify("打卡异常", pddError(e));

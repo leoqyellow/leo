@@ -105,15 +105,14 @@ if (surgeMode === "capture" && surgeHasRequest && !surgeCaptureEnabled) {
       return;
     }
 
-    if (ckDue) surgeNotify("CalShot 打卡", "请求头获取成功", "凭据已保存");
+    if (ckDue) surgeNotify("CalShot 打卡", "登录凭据已保存", "之后将每天自动打卡");
     $done({});
   }
 } else {
-  if (surgeMode === "capture") console.log("【CalShot】手动运行无请求可捕获，改为执行打卡");
   const headersRaw = $persistentStore.read(ckKey);
 
   if (!headersRaw) {
-    surgeNotify("CalShot 打卡", "⚠️ 未获取到请求头", "请先手动打开App触发获取");
+    surgeNotify("CalShot 打卡", "尚未获取登录凭据", "请打开 CalShot 的统计页或个人资料页");
     console.log("【CalShot】未获取到请求头，无法执行打卡");
     $done();
     return;

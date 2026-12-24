@@ -88,14 +88,14 @@ function lbxCapture() {
     __surgeNotify("老百姓大药房", "凭据保存失败", "请检查 Surge 持久化存储");
     return;
   }
-  if (shouldNotify) __surgeNotify("老百姓大药房", "参数获取成功", "");
+  if (shouldNotify) __surgeNotify("老百姓大药房", "签到参数已保存", "之后将每天自动签到");
   else console.log("[老百姓大药房] 参数已更新（通知节流）");
 }
 
 function lbxTask() {
   const saved = $persistentStore.read(key);
   if (!saved) {
-    __surgeNotify("老百姓大药房", "❌ 参数未获取", "请先手动打开App签到触发请求");
+    __surgeNotify("老百姓大药房", "尚未保存签到参数", "请在老百姓大药房小程序手动签到一次");
     $done();
     return;
   }
@@ -141,6 +141,5 @@ if (__surgeMode(__lbxHasRequest) === "capture" && __lbxHasRequest) {
   if (__surgeCaptureEnabled()) lbxCapture();
   $done({});
 } else {
-  if (__surgeMode(false) === "capture") console.log("[老百姓大药房] 手动运行无请求可捕获，改为执行签到任务");
   lbxTask();
 }

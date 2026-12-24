@@ -192,9 +192,9 @@ function mdCaptureLogin() {
     if (isFinite(expRaw) && expRaw > 0) st.expireAt = expRaw > 1e12 ? expRaw : expRaw * 1000;
     st.updatedAt = Date.now();
     mdSave(st);
-    mdLog((token !== old ? (old ? "CK 已自动刷新" : "CK 获取成功") : "CK 已获取（未变化）") + "（" + token.length + " 位）");
-    if (token !== old && old) __surgeCkNotify(st, mdSave, mdNotify, "CK 已自动刷新", "登录态已更新，每日自动签到");
-    else __surgeCkNotify(st, mdSave, mdNotify, "CK 获取成功", "登录态已保存，每日自动签到");
+    mdLog((token !== old ? (old ? "登录凭据已更新" : "登录凭据已保存") : "登录凭据已保存（未变化）") + "（" + token.length + " 位）");
+    if (token !== old && old) __surgeCkNotify(st, mdSave, mdNotify, "登录凭据已更新", "之后将使用新凭据签到");
+    else __surgeCkNotify(st, mdSave, mdNotify, "登录凭据已保存", "之后将每天自动签到");
 }
 
 function mdCaptureRequest(req) {
@@ -205,8 +205,8 @@ function mdCaptureRequest(req) {
     if (!token || token.length < 16) return;
     const st = mdLoad();
     if (token === st.token) {
-        mdLog("CK 已获取（未变化）（" + token.length + " 位）");
-        __surgeCkNotify(st, mdSave, mdNotify, "CK 获取成功", "登录态已保存，每日自动签到");
+        mdLog("登录凭据已保存（未变化）（" + token.length + " 位）");
+        __surgeCkNotify(st, mdSave, mdNotify, "登录凭据已保存", "之后将每天自动签到");
         return;
     }
     const old = String(st.token || "");
@@ -214,9 +214,9 @@ function mdCaptureRequest(req) {
     st.updatedAt = Date.now();
     st.expireAt = 0;
     mdSave(st);
-    mdLog((old ? "CK 已自动刷新" : "CK 获取成功") + "（" + token.length + " 位）");
-    if (old) __surgeCkNotify(st, mdSave, mdNotify, "CK 已自动刷新", "登录态已更新，每日自动签到");
-    else __surgeCkNotify(st, mdSave, mdNotify, "CK 获取成功", "登录态已保存，每日自动签到");
+    mdLog((old ? "登录凭据已更新" : "登录凭据已保存") + "（" + token.length + " 位）");
+    if (old) __surgeCkNotify(st, mdSave, mdNotify, "登录凭据已更新", "之后将使用新凭据签到");
+    else __surgeCkNotify(st, mdSave, mdNotify, "登录凭据已保存", "之后将每天自动签到");
 }
 
 function mdPost(url, payload, st) {
@@ -340,7 +340,7 @@ async function mdRefreshToken(st) {
         if (isFinite(exp) && exp > 0) st.expireAt = exp > 1e12 ? exp : exp * 1000;
         st.updatedAt = Date.now();
         mdSave(st);
-        mdLog("CK 已自动刷新");
+        mdLog("登录凭据已更新");
         return true;
     } catch (e) {
         mdLog("CK 自动刷新失败：" + mdError(e));
@@ -357,7 +357,7 @@ function mdHandleExpired(st) {
 async function mdTask() {
     const st = mdLoad();
     if (!st.token) {
-        mdLog("未获取到 CK，等待小程序登录后自动捕获");
+        mdLog("尚未获取登录凭据，请打开美的服务小程序并登录");
         return;
     }
     const day = mdDateKey();
@@ -374,7 +374,7 @@ async function mdTask() {
         mdLog("initData HTTP=" + initRes.status + " body=" + String(initRes.body || "").slice(0, 200));
         if (mdAuthFail(initRes.json)) {
             if (attempt === 0 && await mdRefreshToken(st)) continue;
-            mdLog("CK 已失效，自动刷新不可用");
+            mdLog("登录已过期，自动刷新不可用");
             mdHandleExpired(st);
             return;
         }
@@ -384,7 +384,7 @@ async function mdTask() {
         }
         if (!mdParseInit(initRes.json).isLoad) {
             if (attempt === 0 && await mdRefreshToken(st)) continue;
-            mdLog("CK 已失效，自动刷新不可用");
+            mdLog("登录已过期，自动刷新不可用");
             mdHandleExpired(st);
             return;
         }
@@ -423,7 +423,7 @@ async function mdTask() {
                 return;
             }
         } else {
-            mdLog("CK 已失效，自动刷新不可用");
+            mdLog("登录已过期，自动刷新不可用");
             mdHandleExpired(st);
             return;
         }
@@ -435,7 +435,7 @@ async function mdTask() {
     const sd = signRes.json.data && typeof signRes.json.data === "object" ? signRes.json.data : {};
     if (sd.result !== true) {
         const tip = String(sd.tips || mdMsg(signRes.json) || "").trim();
-        mdNotify("今日未签到成功", tip ? "服务器返回：" + tip : "服务器未返回成功，请稍后再试");
+        mdNotify("签到未完成", tip ? "服务器返回：" + tip : "服务器未返回成功，请稍后再试");
         st.lastRunDate = day;
         st.lastResult = "fail";
         mdSave(st);
@@ -486,7 +486,6 @@ if (__surgeMode() === "capture" && (__surgeHasRequest || __surgeHasResponse)) {
     }
     $done({});
 } else {
-    if (__surgeMode() === "capture") mdLog("手动运行无请求可捕获，改为执行签到");
     mdTask().catch(e => {
         mdLog("任务异常：" + mdError(e));
         mdNotify("签到异常", mdError(e));

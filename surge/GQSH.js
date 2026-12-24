@@ -115,7 +115,7 @@ function gqCapture() {
     const lastNotice = Number($persistentStore.read("gqsh_ck_notice_at") || 0);
     if (raw !== oldRaw) $persistentStore.write(raw, GQ_STORE);
     if (changed || Date.now() - lastNotice > 60000) {
-      __surgeNotify("锅圈积分", changed ? "登录凭证已保存" : "登录凭证已确认", "CK 已保存，可手动运行或等待每日自动任务");
+      __surgeNotify("锅圈积分", changed ? "登录凭证已保存" : "登录凭证已确认", "可立即手动签到，也可等待定时任务");
       $persistentStore.write(String(Date.now()), "gqsh_ck_notice_at");
     }
   } catch (e) { console.log("锅圈凭证保存失败：" + e.message); }
@@ -295,7 +295,6 @@ function gqMain() {
     if (!__surgeCaptureEnabled()) { $done({}); return; }
     return gqCapture();
   }
-  if (__surgeMode() === "capture") console.log("[锅圈食汇] 手动运行无请求可捕获，改为执行签到任务");
   gqRun().catch(function(e) {
     const relogin = e && (e.code === 401 || e.code === 3010089);
     __surgeNotify("锅圈积分任务失败", relogin ? "登录已失效" : "运行异常", relogin ? "请打开锅圈小程序重新保存凭证" : String(e && e.message || e));

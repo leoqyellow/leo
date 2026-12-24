@@ -1,9 +1,9 @@
 #!name=星星充电签到与任务
-#!desc=星星充电小程序签到与积分任务（自动续期 CK）。打开星星充电小程序并进入「星积分」页面一次完成凭证捕获，之后每天按设定时间自动签到并领取可领任务/奖励。需开启 MitM 并信任证书。
+#!desc=进入星星充电小程序的「星积分」页面。之后每天自动签到、完成积分任务并领取可领奖励，支持自动续期。首次使用前，请开启 MitM 并信任证书。
 #!author=TG@ZenMoFiShi（Surge 适配：leoqyellow）
 #!homepage=https://github.com/leoqyellow/leo/tree/main/surge
 #!arguments=hour:8,minute:50,notify:1,capture:1
-#!arguments-desc=hour：每天签到的小时（0-23）。minute：每天签到的分钟（0-59）。notify：通知开关，1 开、0 关（关掉后签到成功/失败都不弹通知）。capture：获取 CK 开关，1 开、0 关（CK 已获取后可关掉，不再捕获/更新登录态）。
+#!arguments-desc=每天的运行时间由 hour（0–23 时）和 minute（0–59 分）设置。notify 控制通知，capture 控制是否从应用获取新凭据。1 开启，0 关闭。关闭 capture 后仍可使用已保存的凭据签到。
 
 [Script]
 星星充电 CK 捕获 = type=http-request, pattern=^https:\/\/gateway\.(sccncdn\.com|starcharge\.com)\/apph5\/.*, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/XXCD.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}

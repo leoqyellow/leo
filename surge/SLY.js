@@ -97,13 +97,13 @@ function slyCapture() {
     return;
   }
   console.log("【随乐游】请求头获取成功，已保存");
-  if (shouldNotify) __surgeNotify("随乐游 签到", "请求头获取成功", "凭据已保存");
+  if (shouldNotify) __surgeNotify("随乐游 签到", "登录凭据已保存", "之后将每天自动签到");
 }
 
 function slyTask() {
   const headersRaw = $persistentStore.read(ckKey);
   if (!headersRaw) {
-    __surgeNotify("随乐游 签到", "⚠️ 未获取到请求头", "请先手动打开App触发获取");
+    __surgeNotify("随乐游 签到", "尚未获取登录凭据", "请进入随乐游公众号的个人中心");
     console.log("【随乐游】未获取到请求头，无法执行签到");
     $done();
     return;
@@ -153,6 +153,5 @@ if (__surgeMode(__slyHasRequest) === "capture" && __slyHasRequest) {
   if (__surgeCaptureEnabled()) slyCapture();
   $done({});
 } else {
-  if (__surgeMode(false) === "capture") console.log("[随乐游] 手动运行无请求可捕获，改为执行签到任务");
   slyTask();
 }

@@ -192,8 +192,8 @@ function t3ApplyToken(st, token, source) {
     token = String(token || "").trim();
     if (!token || token.length < 8 || token.length > 500 || !/^[A-Za-z0-9._~+/=%:-]+$/.test(token)) return false;
     if (st.token === token) {
-        t3Log("CK 已获取（未变化）（" + source + "）");
-        try { __surgeCkNotify(st, t3Save, t3Notify, "CK 获取成功", "登录凭证已保存，将每日签到并完成福气任务"); } catch (e) {}
+        t3Log("登录凭据已保存（未变化）（" + source + "）");
+        try { __surgeCkNotify(st, t3Save, t3Notify, "登录凭据已保存", "之后将每天签到并执行福气任务"); } catch (e) {}
         return false;
     }
     const first = !st.token;
@@ -202,8 +202,8 @@ function t3ApplyToken(st, token, source) {
     t3Save(st);
     t3Log("CK 已" + (first ? "获取" : "更新") + "（" + source + "）");
     try {
-        if (first) __surgeCkNotify(st, t3Save, t3Notify, "CK 获取成功", "登录凭证已自动保存，将每日签到并完成福气任务");
-        else __surgeCkNotify(st, t3Save, t3Notify, "CK 已更新", "登录凭证已自动更新");
+        if (first) __surgeCkNotify(st, t3Save, t3Notify, "登录凭据已保存", "之后将每天签到并执行福气任务");
+        else __surgeCkNotify(st, t3Save, t3Notify, "登录凭据已更新", "之后将使用新凭据签到");
     } catch (e) {}
     return true;
 }
@@ -695,7 +695,7 @@ async function t3TryRefresh(st) {
 async function t3Execute() {
     const st = t3Defaults(t3Load());
     if (!st.token) {
-        t3Notify("未获取 CK", "请打开 T3 小程序「省钱中心」页一次，Surge 会自动捕获登录凭证");
+        t3Notify("尚未获取登录凭据", "请打开 T3 小程序「省钱中心」页一次，Surge 会自动捕获登录凭证");
         return;
     }
     let cfg;
@@ -833,20 +833,19 @@ if (__surgeMode() === "capture" && (__surgeHasRequest || __surgeHasResponse)) {
     }
     $done({});
 } else {
-    if (__surgeMode() === "capture") t3Log("手动运行无请求可捕获，改为执行签到");
     t3Execute().catch(err => {
         const msg = t3Error(err);
         t3Log("任务失败：" + msg);
         if (err && err.t3NeedLogin) {
             const st = t3Defaults(t3Load());
             if (!st.token) {
-                t3Notify("未获取 CK", "请打开 T3 小程序「省钱中心」页一次，Surge 会自动捕获登录凭证");
+                t3Notify("尚未获取登录凭据", "请打开 T3 小程序「省钱中心」页一次，Surge 会自动捕获登录凭证");
             } else if (st.lastLoginNotify !== t3Today()) {
                 st.lastLoginNotify = t3Today();
                 t3Save(st);
-                t3Notify("CK 已失效", "请打开 T3 小程序并进入「省钱中心」页一次，Surge 会自动更新 CK");
+                t3Notify("登录已过期", "请打开 T3 小程序并进入「省钱中心」页一次，Surge 会自动更新登录凭据");
             } else {
-                t3Log("CK 已失效，今日已提醒");
+                t3Log("登录已过期，今日已提醒");
             }
         } else {
             t3Notify("任务失败", msg.slice(0, 160));

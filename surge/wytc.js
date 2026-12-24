@@ -138,7 +138,7 @@ function wytcApplyToken(token, userCode, source) {
     st.updatedAt = now;
     wytcSave(st);
     wytcLog("CK 已" + (first ? "获取" : changed ? "更新" : "确认") + "（" + source + "）");
-    if (shouldNotify) wytcNotify(first ? "CK 获取成功" : changed ? "CK 已更新" : "CK 已确认", "登录凭证已自动保存，每日自动签到并进行积分任务");
+    if (shouldNotify) wytcNotify(first ? "登录凭据已保存" : changed ? "登录凭据已更新" : "已读取登录凭据", "之后将每天自动签到并进行积分任务");
     return true;
 }
 
@@ -244,7 +244,7 @@ async function wytcTask() {
     const state = wytcLoad();
     const token = String(state.token || "");
     if (!token) {
-        wytcNotify("尚未获取 CK", "请打开芜优停车小程序并进入一次，Surge 会自动捕获登录凭证");
+        wytcNotify("尚未获取登录凭据", "请打开芜优停车小程序并进入一次，Surge 会自动捕获登录凭证");
         return;
     }
 
@@ -407,12 +407,11 @@ if (__surgeIsCapture() && __surgeHasResponse()) {
     }
     $done({});
 } else {
-    if (__surgeMode() === "capture") wytcLog("手动运行无请求可捕获，改为执行签到任务");
     wytcTask().catch(err => {
         const msg = wytcError(err);
         wytcLog("任务失败：" + msg);
         if (err && err.needLogin) {
-            wytcNotify("CK 已失效", "请打开芜优停车小程序重新进入一次，Surge 会自动更新 CK");
+            wytcNotify("登录已过期", "请打开芜优停车小程序重新进入一次，Surge 会自动更新登录凭据");
         } else {
             wytcNotify("任务失败", msg.slice(0, 120));
         }

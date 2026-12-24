@@ -122,18 +122,17 @@ if (isGetHeader && !surgeCaptureEnabled) {
     picked.ckNotifyAt = ckDue ? Date.now() : (prevPicked.ckNotifyAt || 0);
     const ok = $persistentStore.write(JSON.stringify(picked), NS_HEADER_KEY);
     if (ok) {
-      if (ckDue) surgeNotify("NS Headers 获取成功", "", "指定请求头已持久化保存。");
+      if (ckDue) surgeNotify("NodeSeek", "登录凭据已保存", "之后将每天自动签到");
     } else {
-      surgeNotify("NS Headers 保存失败", "", "写入持久化存储失败，请检查配置。");
+      surgeNotify("NodeSeek", "凭据保存失败", "请检查 Surge 持久化存储");
     }
     $done({});
   }
 } else {
-  if (surgeMode === "capture") console.log("[NS] 手动运行无请求可捕获，改为执行签到");
   // 🔹 读取已保存指定 headers，重放签到请求：https://www.nodeseek.com/api/attendance?random=true
   const raw = $persistentStore.read(NS_HEADER_KEY);
   if (!raw) {
-    surgeNotify("NS签到结果", "无法签到", "本地没有已保存的请求头，请先抓包访问一次 个人页面。");
+    surgeNotify("NodeSeek 签到", "尚未获取登录凭据", "请登录 NodeSeek，点击头像进入个人信息页");
     $done();
     return;
   }
@@ -144,7 +143,7 @@ if (isGetHeader && !surgeCaptureEnabled) {
     if (!savedHeaders.Cookie) throw new Error("缺少 Cookie");
   } catch (e) {
     console.log("[NS] 本地凭据不可用");
-    surgeNotify("NS签到结果", "无法签到", "本地保存的请求头数据损坏，请重新访问一次个人页面。");
+    surgeNotify("NodeSeek 签到", "无法签到", "登录凭据不可用，请重新打开个人信息页");
     $done();
     return;
   }
@@ -194,20 +193,20 @@ if (isGetHeader && !surgeCaptureEnabled) {
       try { result = JSON.parse(body); } catch (_) { result = null; }
       const message = String(result && result.message || "").slice(0, 160);
       if (status === 401 || status === 403) {
-        surgeNotify("NS签到结果", "访问受限 " + status, message || "请检查登录状态或稍后重试");
+        surgeNotify("NodeSeek 签到", "访问受限 " + status, message || "请检查登录状态或稍后重试");
       } else if (status < 200 || status >= 300) {
-        surgeNotify("NS签到结果", "请求异常 " + status, message || "请稍后重试");
+        surgeNotify("NodeSeek 签到", "请求异常 " + status, message || "请稍后重试");
       } else if (result && result.success === true) {
-        surgeNotify("NS签到结果", "签到成功", message);
+        surgeNotify("NodeSeek 签到", "签到成功", message);
       } else {
-        surgeNotify("NS签到结果", "未确认签到成功", message || "请检查登录状态或返回格式");
+        surgeNotify("NodeSeek 签到", "签到结果待确认", message || "请检查登录状态或返回格式");
       }
       $done();
     },
     (reason) => {
       const err = reason?.error ? String(reason.error) : String(reason || "");
       console.log(`[NS签到] request error: ${err}`);
-      surgeNotify("NS签到结果", "请求错误", err);
+      surgeNotify("NodeSeek 签到", "请求错误", err);
       $done();
     }
   );
