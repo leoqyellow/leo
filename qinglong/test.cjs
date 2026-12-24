@@ -3,7 +3,8 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const os=require('node:os');
-const {run,client,storage}=require('./ql_runtime.js');
+const {client,storage}=require('./ql_runtime.js');
+const {execFileSync}=require('node:child_process');
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'checkin-test-'));
 const log=console.log;
 const realTimer=global.setTimeout;
@@ -19,7 +20,13 @@ async function test(){
   assert.equal(entries.length,23);
   let count=0;
   for(const [,file] of guide.matchAll(/\]\(\.\/(\w+\.js)\)/g)){
-    const {config,task}=require('./'+file);
+    const folder=fs.mkdtempSync(path.join(tmp,'standalone-'));
+    const script=path.join(folder,file);
+    fs.copyFileSync(path.join(__dirname,file),script);
+    const {config,task,run}=require(script);
+    const output=execFileSync(process.execPath,[script],{cwd:folder,env:{QL_CHECKIN_NOTIFY:'0'},encoding:'utf8',timeout:5000});
+    assert.ok(output.includes('未配置 '+config.env),file);
+    assert.equal(run.toString(),require('./ql_runtime.js').run.toString(),file);
     const example=entries.find(e=>e[1]===config.env);
     assert.ok(example,file);
     const source=fs.readFileSync(path.join(__dirname,file),'utf8');
@@ -60,7 +67,7 @@ async function test(){
   global.fetch=async()=>new Response('{"success":true,"message":"OK"}',{headers:[['set-cookie','a=1'],['set-cookie','b=2']]});
   assert.match((await get({}))[1].headers['set-cookie'],/a=1.*b=2/);
   const ns=require('./Nodeseek_NsCheckin.js');
-  await run(ns.config,ns.task);
+  await ns.run(ns.config,ns.task);
   assert.match(results.at(-1),/签到成功/);
   log('23 tasks passed offline checks, including storage, redirects and notifications.');
 }
