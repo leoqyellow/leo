@@ -1,0 +1,14 @@
+#!name=茉莉奶白签到
+#!desc=打开茉莉奶白小程序获取登录凭据，每天分三次检查签到和阶梯奖励，按月更新活动。首次使用前，请开启 MitM 并信任证书。
+#!author=TG@ZenMoFiShi（Surge 适配：leoqyellow）
+#!homepage=https://github.com/leoqyellow/leo/tree/main/surge
+#!arguments=hour1:8,hour2:12,hour3:20,minute:25,notify:1,capture:1
+#!arguments-desc=hour1、hour2、hour3 设置三个运行小时，minute 设置分钟。notify 控制通知，capture 控制凭据获取。1 开启，0 关闭。
+
+[Script]
+茉莉奶白 登录凭据 1 = type=http-response, pattern=^https?:\/\/webapi\.qmai\.cn\/web\/account-center\/oauth\/(?:mini-app-login|bind-mobile), requires-body={{{capture}}}, max-size=1048576, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/mlnb.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
+茉莉奶白 登录凭据 2 = type=http-request, pattern=^https?:\/\/webapi\.qmai\.cn\/web\/.*, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/mlnb.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
+茉莉奶白签到 = type=cron, cronexp="{{{minute}}} {{{hour1}}},{{{hour2}}},{{{hour3}}} * * *", wake-system=true, timeout=120, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/mlnb.js, argument=mode=task&notify={{{notify}}}
+
+[MITM]
+hostname = %APPEND% webapi.qmai.cn

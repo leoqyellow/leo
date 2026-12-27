@@ -1,6 +1,6 @@
 # 青龙签到任务
 
-这 23 个任务从 [ZenmoFeiShi/Qx](https://github.com/ZenmoFeiShi/Qx) 的 Surge 适配版移植而来。每个应用独立运行，使用 Node.js 22 或更高版本和内置模块。
+这 26 个任务从 [ZenmoFeiShi/Qx](https://github.com/ZenmoFeiShi/Qx) 的 Surge 适配版移植而来。每个应用独立运行，使用 Node.js 22 或更高版本和内置模块。
 
 ## 安装与试跑
 
@@ -38,12 +38,33 @@
 | 皖小能与芜湖充换电签到 | [wxnwhchd.js](./wxnwhchd.js) | `QL_WXN` | `35 8 * * *` | `wxnm_qx_state_v1`、`wxn_qx_state_v1` |
 | 芜优停车签到与积分任务 | [wytc.js](./wytc.js) | `QL_WYTC` | `5 9 * * *` | `wytc_qx_state_v1` |
 | 悦马星空签到 | [ymxk.js](./ymxk.js) | `QL_YMXK` | `30 8 * * *` | `ymxk_surge_state_v1` |
+| 奶茶先生签到 | [ncxs.js](./ncxs.js) | `QL_NCXS` | `35 7 * * *` | `ncxs_qx_state_v1` |
+| 卫岗牛奶签到 | [weigang.js](./weigang.js) | `QL_WEIGANG` | `12 8 * * *` | `weigang_qx_auth_v1` |
+| 茉莉奶白签到 | [mlnb.js](./mlnb.js) | `QL_MLNB` | `25 8,12,20 * * *` | `mlnb_qx_state_v1` |
 
 ## 凭据示例
 
 以下只展示数据结构，部分服务还需要设备、活动页、会话或刷新信息。请保留完整的原始字段和类型。老百姓大药房需要本人签到请求的实际请求头与正文。中国移动的示例只含活动会话，自动续期还需原有登录信息。特来电需要先在小程序选择奖品并开始打卡。星星充电可保留真实的 expireTime 毫秒时间戳。
 
 洪泽论坛、PingMe、WeTalk 支持用不同的账号键添加多个账号。皖小能组合任务可以只填其中一项，`wxnm_qx_state_v1` 对应皖小能，`wxn_qx_state_v1` 对应芜湖充换电。一点点默认关闭自动填写个人资料，保留原有补签和积分任务。请按需启用各项任务。
+
+### 奶茶先生签到 · `QL_NCXS`
+
+```json
+{"xuser":"示例","cardId":"示例"}
+```
+
+### 卫岗牛奶签到 · `QL_WEIGANG`
+
+```json
+{"sid":"示例","accessToken":"示例","cookie":"示例"}
+```
+
+### 茉莉奶白签到 · `QL_MLNB`
+
+```json
+{"token":"示例","storeId":"217777"}
+```
 
 ### CalShot 每日打卡 · `QL_CALSHOT`
 

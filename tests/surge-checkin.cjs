@@ -3,10 +3,10 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const dir = require('node:path').join(__dirname, '../surge');
-const names = 'CalShot GQSH LKXDYF LaiChong NIO Nodeseek_NsCheckin SLY XXCD alittle_sign cmcc_sign hongze laoniangjiu midea mixc_signin pdddk pingme qqmusic t3 teld wetalk wxnwhchd wytc ymxk'.split(' ');
+const names = 'CalShot GQSH LKXDYF LaiChong NIO Nodeseek_NsCheckin SLY XXCD alittle_sign cmcc_sign hongze laoniangjiu midea mixc_signin pdddk pingme qqmusic t3 teld wetalk wxnwhchd wytc ymxk ncxs weigang mlnb'.split(' ');
 const read = file => fs.readFileSync(dir + '/' + file, 'utf8');
 
-async function run(name, {arg='mode=task', headers, response, store={}, failWrite=false, status=200, body='{}', error=null}={}) {
+async function run(name, {arg='mode=task', url='https://example.invalid/', headers, response, store={}, failWrite=false, status=200, body='{}', error=null}={}) {
   const notices=[], logs=[], calls=[], done=[], writes=[];
   function http(req, cb) {
     calls.push(req);
@@ -24,7 +24,7 @@ async function run(name, {arg='mode=task', headers, response, store={}, failWrit
     console: {log: (...a)=>logs.push(a)},
     $httpClient: {post:http, get:http}, setTimeout, clearTimeout
   };
-  if (headers) context.$request={url:'https://example.invalid/',method:'POST',headers,body:'{}'};
+  if (headers) context.$request={url,method:'POST',headers,body:'{}'};
   if (response) context.$response={status:200,headers:{},body:'{}'};
   vm.runInNewContext(read(name+'.js'),context,{filename:name+'.js', timeout:1500});
   await new Promise(resolve=>setImmediate(resolve));
@@ -67,6 +67,29 @@ async function run(name, {arg='mode=task', headers, response, store={}, failWrit
       await assert.rejects(fetch({method:'INVALID'}),/不支持/);
       assert.equal(r.calls.length,1);
     }
+  }
+  const marker='PRIVATE_MARKER_1234567890';
+  const shops=[
+    ['mlnb','mlnb_qx_state_v1','https://webapi.qmai.cn/web/member',
+      {'Qm-User-Token':marker,'store-id':'217777'}, {'store-id':'32090'}],
+    ['ncxs','ncxs_qx_state_v1','https://pos.meituan.com/api/v1/crm/member',
+      {'x-user':marker,tenantid:'11750547'}, {tenantid:'999'}],
+    ['weigang','weigang_qx_auth_v1','https://uic.youzan.com/passport/test',
+      {'Extra-Data':JSON.stringify({sid:marker,kdt_id:'93047526'})},
+      {'Extra-Data':JSON.stringify({sid:marker,kdt_id:'999'})}]
+  ];
+  for(const [name,key,url,headers,other] of shops) {
+    const arg='mode=capture&capture=1';
+    const result=await run(name,{arg,url,headers});
+    assert.ok(result.store[key]?.includes(marker),name+' own store');
+    assert.equal(result.calls.length,0);
+    const foreign=await run(name,{arg,url,headers:{...headers,...other},store:result.store});
+    assert.equal(foreign.writes.length,0,name+' foreign store');
+    const disabled=await run(name,{arg:'mode=capture&capture=0',url,headers});
+    assert.equal(disabled.writes.length,0);
+    const muted=await run(name,{arg:arg+'&notify=0',url,headers});
+    assert.equal(muted.notices.length,0);
+    assert.ok(muted.store[key]?.includes(marker));
   }
   const ns='Nodeseek_NsCheckin';
   const arg='mode=capture';

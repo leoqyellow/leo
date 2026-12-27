@@ -1,0 +1,15 @@
+#!name=卫岗牛奶签到
+#!desc=进入卫岗牛奶小程序的「我的」或签到页，之后每天签到并核对连签奖励。首次使用前，请开启 MitM 并信任证书。
+#!author=TG@ZenMoFiShi（Surge 适配：leoqyellow）
+#!homepage=https://github.com/leoqyellow/leo/tree/main/surge
+#!arguments=hour:8,minute:12,notify:1,capture:1
+#!arguments-desc=hour 设置运行小时，minute 设置分钟。notify 控制通知，capture 控制凭据获取。1 开启，0 关闭。
+
+[Script]
+卫岗牛奶 登录凭据 1 = type=http-request, pattern=^https:\/\/uic\.youzan\.com\/passport\/, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/weigang.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
+卫岗牛奶 登录凭据 2 = type=http-response, pattern=^https:\/\/uic\.youzan\.com\/passport\/general\/auth\.json, requires-body={{{capture}}}, max-size=1048576, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/weigang.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
+卫岗牛奶 登录凭据 3 = type=http-request, pattern=^https:\/\/h5\.youzan\.com\/, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/weigang.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
+卫岗牛奶签到 = type=cron, cronexp="{{{minute}}} {{{hour}}} * * *", wake-system=true, timeout=120, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/weigang.js, argument=mode=task&notify={{{notify}}}
+
+[MITM]
+hostname = %APPEND% uic.youzan.com, h5.youzan.com

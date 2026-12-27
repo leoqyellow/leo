@@ -1,0 +1,14 @@
+#!name=奶茶先生签到
+#!desc=进入奶茶先生小程序首页或签到页，之后每天签到并核对累计奖励。首次使用前，请开启 MitM 并信任证书。
+#!author=TG@ZenMoFiShi（Surge 适配：leoqyellow）
+#!homepage=https://github.com/leoqyellow/leo/tree/main/surge
+#!arguments=hour:7,minute:35,notify:1,capture:1
+#!arguments-desc=hour 设置运行小时，minute 设置分钟。notify 控制通知，capture 控制凭据获取。1 开启，0 关闭。
+
+[Script]
+奶茶先生 登录凭据 1 = type=http-request, pattern=^https?:\/\/(?:pos|rms)\.meituan\.com\/(?:api\/v1\/crm\/|api\/v1\/rmsmina\/|diancan\/api\/), timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/ncxs.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
+奶茶先生 登录凭据 2 = type=http-response, pattern=^https?:\/\/pos\.meituan\.com\/api\/v1\/adapters\/crm\/member\/(?:login|register), requires-body={{{capture}}}, max-size=1048576, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/ncxs.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
+奶茶先生签到 = type=cron, cronexp="{{{minute}}} {{{hour}}} * * *", wake-system=true, timeout=120, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/ncxs.js, argument=mode=task&notify={{{notify}}}
+
+[MITM]
+hostname = %APPEND% pos.meituan.com, rms.meituan.com

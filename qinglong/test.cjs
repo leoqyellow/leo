@@ -17,7 +17,7 @@ global.setTimeout=(fn,ms,...args)=>realTimer(fn,ms>=60000?ms:1,...args);
 async function test(){
   const guide=fs.readFileSync(path.join(__dirname,'README.md'),'utf8');
   const entries=Array.from(guide.matchAll(/### [^\n]+ · `(QL_\w+)`\n\n```json\n([^\n]+)/g));
-  assert.equal(entries.length,23);
+  assert.equal(entries.length,26);
   let count=0;
   for(const [,file] of guide.matchAll(/\]\(\.\/(\w+\.js)\)/g)){
     const folder=fs.mkdtempSync(path.join(tmp,'standalone-'));
@@ -51,7 +51,7 @@ async function test(){
     assert.doesNotMatch(results.at(-1),/每日任务已完成|签到成功 🎉|签到成功 ·/);
     count++;
   }
-  assert.equal(count,23);
+  assert.equal(count,26);
   assert.doesNotMatch(results.join('\n'),/mock12345678901234567890/);
   const cfg={env:'QL_TEST',keys:['key']};
   const load=value=>storage(cfg,{token:value},value,tmp);
@@ -69,6 +69,6 @@ async function test(){
   const ns=require('./Nodeseek_NsCheckin.js');
   await ns.run(ns.config,ns.task);
   assert.match(results.at(-1),/签到成功/);
-  log('23 tasks passed offline checks, including storage, redirects and notifications.');
+  log('26 tasks passed offline checks, including storage, redirects and notifications.');
 }
 test().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>fs.rmSync(tmp,{recursive:true,force:true}));
