@@ -7,7 +7,10 @@ names = re.search(r"const names = '([^']+)'", (root / 'tests/surge-checkin.cjs')
 aliases = {'Nodeseek_NsCheckin':'nodeseek','alittle_sign':'alittle','cmcc_sign':'cmcc','mixc_signin':'mixc','pdddk':'pdd','LKXDYF':'lbx','wxnwhchd':'wxn'}
 raw = 'https://raw.githubusercontent.com/leoqyellow/leo/main/surge/'
 args = {'notify':'1','target':'自动'}
-hosts, tasks, rules, labels = {}, [], [], []
+# Only localize module parameters. The JS scripts still use the original argument keys.
+labels = {'notify':'通知开关','target':'晨光兑换目标'}
+brands = {'calshot':'CalShot','nodeseek':'NodeSeek论坛','pdd':'拼多多','wxn':'皖小能与芜湖充换电'}
+hosts, tasks, rules = {}, [], []
 for name in sorted(names,key=str.lower):
     key = aliases.get(name,name.lower())
     assert key not in args
@@ -15,7 +18,9 @@ for name in sorted(names,key=str.lower):
     args[key+'_ck']='0'
     src=(folder / (name+'.sgmodule')).read_text()
     title=re.search(r'#!name=(.+)',src)[1]
-    labels.append(key+' '+title.split('签到')[0].strip())
+    brand = brands.get(key,title.split('签到')[0].strip())
+    labels[key] = brand+'签到'
+    labels[key+'_ck'] = brand+'获取凭据'
     defaults=dict(x.split(':',1) for x in re.search(r'#!arguments=(.+)',src)[1].split(','))
     for host in re.search(r'hostname = %APPEND% (.+)',src)[1].split(','):
         hosts[host.strip()]=None
@@ -44,16 +49,18 @@ assert len(tasks)==len(names)
 any_capture=' OR '.join('{{{'+k+'}}}==1' for k in args if k.endswith('_ck'))
 lines=[
     f'#!name=每日签到合集 · {len(names)} 项',
-    '#!desc=默认开启签到，关闭全部凭据获取。首次使用时开启所需应用的 _ck 和 MitM，进入签到页。保存凭据后将 _ck 设回 0。',
+    '#!desc=默认开启签到，关闭全部凭据获取。首次使用时开启对应应用的「获取凭据」及解密功能，进入签到页。保存成功后将「获取凭据」设回 0。',
     '#!author=ZenmoFeiShi / leoqyellow',
     '#!homepage=https://github.com/leoqyellow/leo/tree/main/surge',
     '#!requirement=CORE_VERSION>=22',
-    '#!arguments='+','.join(k+':'+v for k,v in args.items()),
-    '#!arguments-desc=1 开启，0 关闭。应用名控制签到，应用名_ck 单独控制获取 Cookie。例如 teld=1、teld_ck=0 仅签到。notify 控制通知，target 指定晨光兑换目标。'+ '、'.join(labels),
+    '#!arguments='+','.join(labels[k]+':'+v for k,v in args.items()),
+    '#!arguments-desc=1 开启，0 关闭。每个应用的签到和获取凭据可分别设置。日常使用示例：特来电签到设为 1，特来电获取凭据设为 0。晨光兑换目标可填商品关键词，默认自动选择。',
     '', '[Script]', '# 定时签到', *tasks, '', '# 凭据获取', *rules,
     '', '[MITM]', '#!REQUIREMENT "'+any_capture+'" hostname = %APPEND% '+', '.join(sorted(hosts)), ''
 ]
 text='\n'.join(lines)
 assert set(re.findall(r'\{\{\{(\w+)\}\}\}',text))==args.keys()
+assert len(set(labels.values())) == len(args)
+text=re.sub(r'\{\{\{(\w+)\}\}\}',lambda m:'{{{'+labels[m[1]]+'}}}',text)
 (folder/'checkin-all.sgmodule').write_text(text)
 print(len(tasks),len(rules),len(hosts))
