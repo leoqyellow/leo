@@ -2,19 +2,23 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const read=f=>fs.readFileSync(__dirname+'/../surge/'+f,'utf8');
 const text=read('checkin-all.sgmodule');
 const defaults=Object.fromEntries(text.match(/^#!arguments=(.+)$/m)[1].split(',').map(x=>x.split(':')));
-const keys=Object.keys(defaults).slice(3);
-function render(options={}){
+const keys=Object.keys(defaults).filter(k=>k.endsWith('_ck')).map(k=>k.slice(0,-3));
+function render(options={},includeHosts=false){
   const args={...defaults,...options};
   const config=text.replace(/\{\{\{(\w+)\}\}\}/g,(_,name)=>{assert.ok(name in args);return args[name]});
   const lines=[];
-  for(const line of config.split('\n').filter(s=>s.includes(' = type='))){
+  for(const line of config.split('\n').filter(s=>s.includes(' = type=') || (includeHosts && s.includes(' hostname = ')))){
     const [,exp,rule]=line.match(/^#!REQUIREMENT "([^"]+)" (.*)$/);
     assert.match(exp,/^(?:[10= ()]|AND|OR)+$/);
-    if(vm.runInNewContext(exp.replaceAll('AND','&&').replaceAll('OR','||'))) lines.push(rule);
+    if(exp.split(' OR ').some(term=>term==='1==1')) lines.push(rule);
   }
   return lines;
 }
-const all=render(), cron=render({capture:0});
+assert.equal(keys.length,28);
+assert.ok(!('capture' in defaults));
+const all=render(Object.fromEntries(keys.map(k=>[k+'_ck',1]))), cron=render({},true);
+assert.ok(cron.every(x=>x.includes('type=cron')));
+assert.deepEqual(render({capture:1},true),cron);
 assert.equal(cron.length,28);
 assert.equal(all.length,79);
 assert.equal(new Set(all.map(x=>x.split(' = ')[0])).size,all.length);
@@ -28,7 +32,22 @@ assert.equal(render(none).length,0);
 for(const key of keys){
   const one=render({...none,[key]:1});
   assert.equal(one.filter(x=>x.includes('type=cron')).length,1,key);
-  assert.ok(one.some(x=>x.includes('type=http')),key);
+  assert.equal(one.length,1,key);
+  const only=render({...none,[key+'_ck']:1},true);
+  assert.equal(only.filter(x=>x.startsWith('hostname = %APPEND%')).length,1);
+  const http=only.filter(x=>x.includes('type=http'));
+  assert.ok(http.length>0 && http.length===only.length-1,key);
+  const file=one[0].match(/script-path=([^,]+)/)[1];
+  for (const line of http) {
+    assert.ok(line.includes('capture=1'));
+    if (['mlnb','laoniangjiu'].includes(key)) {
+      assert.ok(line.includes('checkin-qmai.js'));
+      assert.ok(line.includes(key+'=1'));
+      assert.ok(line.includes((key==='mlnb'?'laoniangjiu':'mlnb')+'=0'));
+    } else assert.ok(line.includes(file),key);
+  }
+  assert.deepEqual(render({...none,[key]:1,[key+'_ck']:1}),one.concat(http));
+
 }
 const headers={'Qm-User-Token':'test-123456789012345678901'};
 for(const [name,id,key] of [['mlnb','217777','mlnb_qx_state_v1'],['laoniangjiu','32090','laoniangjiu_surge_auth_v1']]){
@@ -44,4 +63,4 @@ for(const [name,id,key] of [['mlnb','217777','mlnb_qx_state_v1'],['laoniangjiu',
     assert.equal(JSON.stringify(done),'[{}]');
   }
 }
-console.log('Bundle OK: 28 schedules, 51 capture rules, 28 toggles, shared Qmai routing');
+console.log('Bundle OK: 28 schedules, 51 capture rules, 56 independent toggles, shared Qmai routing');
