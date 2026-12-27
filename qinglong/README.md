@@ -1,6 +1,6 @@
 # 青龙签到任务
 
-这 26 个任务从 [ZenmoFeiShi/Qx](https://github.com/ZenmoFeiShi/Qx) 的 Surge 适配版移植而来。每个应用独立运行，使用 Node.js 22 或更高版本和内置模块。
+这 28 个任务从 [ZenmoFeiShi/Qx](https://github.com/ZenmoFeiShi/Qx) 的 Surge 适配版移植而来。每个应用独立运行，使用 Node.js 22 或更高版本和内置模块。
 
 ## 安装与试跑
 
@@ -41,6 +41,8 @@
 | 奶茶先生签到 | [ncxs.js](./ncxs.js) | `QL_NCXS` | `35 7 * * *` | `ncxs_qx_state_v1` |
 | 卫岗牛奶签到 | [weigang.js](./weigang.js) | `QL_WEIGANG` | `12 8 * * *` | `weigang_qx_auth_v1` |
 | 茉莉奶白签到 | [mlnb.js](./mlnb.js) | `QL_MLNB` | `25 8,12,20 * * *` | `mlnb_qx_state_v1` |
+| 白帝订奶签到 | [baidi.js](./baidi.js) | `QL_BAIDI` | `12 8 * * *` | `baidi_milk_qx_v1` |
+| 晨光牛奶新鲜订签到 | [chenguang.js](./chenguang.js) | `QL_CHENGUANG` | `16 8 * * *` | `chenguang_milk_qx_v1` |
 
 ## 凭据示例
 
@@ -64,6 +66,18 @@
 
 ```json
 {"token":"示例","storeId":"217777"}
+```
+
+### 白帝订奶签到 · `QL_BAIDI`
+
+```json
+{"sid":"示例"}
+```
+
+### 晨光牛奶新鲜订签到 · `QL_CHENGUANG`
+
+```json
+{"vipId":"示例","openid":"示例","target":""}
 ```
 
 ### CalShot 每日打卡 · `QL_CALSHOT`

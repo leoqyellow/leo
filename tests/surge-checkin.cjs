@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const dir = require('node:path').join(__dirname, '../surge');
-const names = 'CalShot GQSH LKXDYF LaiChong NIO Nodeseek_NsCheckin SLY XXCD alittle_sign cmcc_sign hongze laoniangjiu midea mixc_signin pdddk pingme qqmusic t3 teld wetalk wxnwhchd wytc ymxk ncxs weigang mlnb'.split(' ');
+const names = 'CalShot GQSH LKXDYF LaiChong NIO Nodeseek_NsCheckin SLY XXCD alittle_sign cmcc_sign hongze laoniangjiu midea mixc_signin pdddk pingme qqmusic t3 teld wetalk wxnwhchd wytc ymxk ncxs weigang mlnb baidi chenguang'.split(' ');
 const read = file => fs.readFileSync(dir + '/' + file, 'utf8');
 
 async function run(name, {arg='mode=task', url='https://example.invalid/', headers, response, store={}, failWrite=false, status=200, body='{}', error=null}={}) {
@@ -69,7 +69,22 @@ async function run(name, {arg='mode=task', url='https://example.invalid/', heade
     }
   }
   const marker='PRIVATE_MARKER_1234567890';
+  const shopRule = name => new RegExp(read(name+'.sgmodule').split('\n').find(l=>l.includes('pattern=') && l.includes('h5')).split('pattern=')[1].split(', ')[0]);
+  for (const [key,id,app] of [['baidi','19208477','wxa1dd37e8fb080d9a'],['weigang','93047526','wx4aecbcde2d174feb']]) {
+    const base='https://h5.youzan.com/page?x=1&';
+    const other=key==='baidi'?'weigang':'baidi';
+    for(const param of ['kdt_id='+id,'kdtId='+id,'app_id='+app,'appId='+app]){
+      assert.ok(shopRule(key).test(base+param+'&y=2'));
+      assert.ok(!shopRule(other).test(base+param));
+      assert.ok(!shopRule(key).test(base+param+'9'));
+    }
+    assert.ok(!shopRule(key).test(base+'kdt_id=0'));
+  }
   const shops=[
+    ['baidi','baidi_milk_qx_v1','https://h5.youzan.com/page?kdt_id=19208477',
+      {Cookie:'KDTWEAPPSESSIONID='+marker}, {Referer:'https://servicewechat.com/wx4aecbcde2d174feb/1/'}],
+    ['chenguang','chenguang_milk_qx_v1','https://vip.tianshangding.net/api/test?vipId='+marker,
+      {Referer:'https://servicewechat.com/wx932ecb7b1a882869/1/'}, {Referer:'https://servicewechat.com/wxother/1/'}],
     ['mlnb','mlnb_qx_state_v1','https://webapi.qmai.cn/web/member',
       {'Qm-User-Token':marker,'store-id':'217777'}, {'store-id':'32090'}],
     ['ncxs','ncxs_qx_state_v1','https://pos.meituan.com/api/v1/crm/member',

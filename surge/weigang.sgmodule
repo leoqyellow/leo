@@ -8,7 +8,7 @@
 [Script]
 卫岗牛奶 登录凭据 1 = type=http-request, pattern=^https:\/\/uic\.youzan\.com\/passport\/, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/weigang.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
 卫岗牛奶 登录凭据 2 = type=http-response, pattern=^https:\/\/uic\.youzan\.com\/passport\/general\/auth\.json, requires-body={{{capture}}}, max-size=1048576, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/weigang.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
-卫岗牛奶 登录凭据 3 = type=http-request, pattern=^https:\/\/h5\.youzan\.com\/, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/weigang.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
+卫岗牛奶 登录凭据 3 = type=http-request, pattern=^https:\/\/h5\.youzan\.com\/.*[?&](?:(?:kdt_id|kdtId)=93047526|(?:app_id|appId)=wx4aecbcde2d174feb)(?:&|$), timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/weigang.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
 卫岗牛奶签到 = type=cron, cronexp="{{{minute}}} {{{hour}}} * * *", wake-system=true, timeout=120, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/weigang.js, argument=mode=task&notify={{{notify}}}
 
 [MITM]

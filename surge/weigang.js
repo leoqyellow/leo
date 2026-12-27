@@ -1,6 +1,6 @@
 /*
 卫岗牛奶签到 · Surge 版
-原作 TG@ZenMoFiShi · ZenmoFeiShi/Qx weigang.js v1.0.0
+原作 TG@ZenMoFiShi · ZenmoFeiShi/Qx weigang.js v1.0.1
 https://github.com/ZenmoFeiShi/Qx
 安装同目录的 weigang.sgmodule。进入卫岗牛奶小程序的「我的」或签到页，之后每天签到并核对连签奖励。
 */

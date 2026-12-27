@@ -15,7 +15,7 @@ new Env('卫岗牛奶签到');
 仅使用本人凭据。青龙不会自动同步手机数据，请在面板填写，勿将真实值写入脚本。
 使用 Node.js 22 或更高版本。只需上传本文件，运行组件已内置。
 
-原作 TG@ZenMoFiShi · ZenmoFeiShi/Qx weigang.js v1.0.0
+原作 TG@ZenMoFiShi · ZenmoFeiShi/Qx weigang.js v1.0.1
 https://github.com/ZenmoFeiShi/Qx
 */
 const config = {"title": "卫岗牛奶签到", "env": "QL_WEIGANG", "keys": ["weigang_qx_auth_v1"], "timeout": 120};

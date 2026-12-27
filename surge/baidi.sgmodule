@@ -1,0 +1,13 @@
+#!name=白帝订奶签到
+#!desc=进入白帝订奶官方商城小程序首页或签到页，自动签到并核对 30 天奖励。首次使用前，请开启 MitM 并信任证书。
+#!author=TG@ZenMoFiShi（Surge 适配：leoqyellow）
+#!homepage=https://github.com/leoqyellow/leo/tree/main/surge
+#!arguments=hour:8,minute:12,notify:1,capture:1
+#!arguments-desc=hour 设置运行小时，minute 设置分钟。notify 控制通知，capture 控制凭据获取。1 开启，0 关闭。
+
+[Script]
+白帝订奶 登录凭据 1 = type=http-request, pattern=^https:\/\/h5\.youzan\.com\/.*[?&](?:(?:kdt_id|kdtId)=19208477|(?:app_id|appId)=wxa1dd37e8fb080d9a)(?:&|$), timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/baidi.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
+白帝订奶签到 = type=cron, cronexp="{{{minute}}} {{{hour}}} * * *", wake-system=true, timeout=120, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/baidi.js, argument=mode=task&notify={{{notify}}}
+
+[MITM]
+hostname = %APPEND% h5.youzan.com
