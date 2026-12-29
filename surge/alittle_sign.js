@@ -1,23 +1,8 @@
 /*
-一点点奶茶签到（Surge 版）
-
-原作者：TG@ZenMoFiShi
-原版：Quantumult X alittle_sign.js v1.0.0（https://github.com/ZenmoFeiShi/Qx）
-Surge 适配：leoqyellow
-
-说明：一点点奶茶（alittleTea+）小程序每日签到与连签天数奖励核对、自动补签（仅消耗已有次数、
-不自动下单）、订阅保持50积分领取与分享积分任务（周上限100积分），自动获取并用 openid+unionid
-自动更新登录凭据。打开「1点点 alittleTea+」小程序进入我的/签到页一次完成凭证捕获，
-之后每天 08:38 自动签到。
-
-安装同目录的 alittle_sign.sgmodule 即可；手动配置如下：
-
-[Script]
-一点点奶茶 CK 捕获 = type=http-request, pattern=^https:\/\/crmapi\.alittle-group\.cn\/, requires-body={{{capture}}}, max-size=1048576, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/alittle_sign.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
-一点点奶茶签到 = type=cron, cronexp="{{{minute}}} {{{hour}}} * * *", wake-system=true, timeout=120, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/alittle_sign.js, argument=mode=task&notify={{{notify}}}
-
-[MITM]
-hostname = %APPEND% crmapi.alittle-group.cn
+一点点奶茶签到 · Surge 版
+原作 TG@ZenMoFiShi · ZenmoFeiShi/Qx alittle_sign.js v1.0.1
+https://github.com/ZenmoFeiShi/Qx
+安装同目录的 alittle_sign.sgmodule。
 */
 
 var AL_NAME = "一点点奶茶签到";
@@ -202,20 +187,25 @@ function alFetch(request) {
 function alSleep(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); }
 
 function alArgs() {
-  var def = { autoProfile: true, autoResign: true, shareTask: true, shareCap: 100, birthday: "2000-01-01", gender: "3", nickName: "", province: "上海市", city: "上海市", area: "徐汇区" };
+  var def = { autoProfile: false, autoResign: true, shareTask: true, shareCap: 100, birthday: "2000-01-01", gender: "3", nickName: "", province: "上海市", city: "上海市", area: "徐汇区" };
   var given = {};
-  if (typeof $argument === "string" && $argument) {
-    var pairs = alParseQuery($argument);
-    for (var k in pairs) {
-      if (k === "mode" || k === "notify" || k === "capture") continue;
-      given[k] = true;
-      var v = pairs[k];
-      if (v === "true") def[k] = true;
-      else if (v === "false") def[k] = false;
-      else if (k === "shareCap") def[k] = parseInt(v, 10) || 100;
-      else def[k] = v;
+  var vars = alParseQuery(typeof $argument === "string" ? $argument : "");
+  Object.keys(def).forEach(function (k) {
+    if (!Object.prototype.hasOwnProperty.call(vars, k) || typeof vars[k] !== "string") return;
+    var v = vars[k].trim();
+    if (!v) return;
+    if (typeof def[k] === "boolean") {
+      if (/^(true|1)$/i.test(v)) def[k] = true;
+      else if (/^(false|0)$/i.test(v)) def[k] = false;
+      else return;
+    } else if (k === "shareCap") {
+      if (!/^\d+$/.test(v) || !Number.isSafeInteger(Number(v))) return;
+      def[k] = Number(v);
+    } else {
+      def[k] = v;
     }
-  }
+    given[k] = true;
+  });
   def._given = given;
   return def;
 }

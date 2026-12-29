@@ -14,18 +14,22 @@ function render(options={},includeHosts=false){
   }
   return lines;
 }
-assert.equal(keys.length,28);
-assert.equal(Object.keys(defaults).length,58);
+assert.equal(keys.length,29);
+assert.equal(Object.keys(defaults).length,68);
 assert.ok(Object.keys(defaults).every(k=>/\p{Script=Han}/u.test(k)));
 assert.ok(keys.every(k=>defaults[k+'签到']==='1' && defaults[k+'获取凭据']==='0'));
 assert.ok(render({'通知开关':0}).every(line=>line.includes('notify=0')));
 assert.ok(render({'晨光兑换目标':'鲜奶'}).some(line=>line.includes('target=鲜奶')));
 assert.ok(!('capture' in defaults));
+assert.equal(defaults['特来电免费补签'],'0');
+assert.ok(render({'特来电免费补签':1}).some(x=>x.includes('freeMakeup=1')));
+assert.ok(render({'一点点分享积分上限':0}).some(x=>x.includes('shareCap=0')));
+assert.ok(render({'奶茶先生活动编号':123}).some(x=>x.includes('campaignId=123')));
 const all=render(Object.fromEntries(keys.map(k=>[k+'获取凭据',1]))), cron=render({},true);
 assert.ok(cron.every(x=>x.includes('type=cron')));
 assert.deepEqual(render({capture:1},true),cron);
-assert.equal(cron.length,28);
-assert.equal(all.length,79);
+assert.equal(cron.length,29);
+assert.equal(all.length,82);
 assert.equal(new Set(all.map(x=>x.split(' = ')[0])).size,all.length);
 for(const line of all){
   const file=line.match(/script-path=https:\/\/raw.githubusercontent.com\/leoqyellow\/leo\/main\/surge\/([\w-]+\.js),/)[1];
@@ -69,4 +73,4 @@ for(const [name,id,key] of [['mlnb','217777','mlnb_qx_state_v1'],['laoniangjiu',
     assert.equal(JSON.stringify(done),'[{}]');
   }
 }
-console.log('Bundle OK: 28 schedules, 51 capture rules, 56 independent toggles, shared Qmai routing');
+console.log('Bundle OK: 29 schedules, 53 capture rules, 58 independent toggles, shared Qmai routing');

@@ -10,6 +10,16 @@ args = {'notify':'1','target':'自动'}
 # Only localize module parameters. The JS scripts still use the original argument keys.
 labels = {'notify':'通知开关','target':'晨光兑换目标'}
 brands = {'calshot':'CalShot','nodeseek':'NodeSeek论坛','pdd':'拼多多','wxn':'皖小能与芜湖充换电'}
+extra_params = {
+    'freeMakeup': '特来电免费补签',
+    'autoProfile': '一点点自动补全资料',
+    'autoResign': '一点点自动补签',
+    'shareTask': '一点点分享任务',
+    'shareCap': '一点点分享积分上限',
+    'force': '奶茶先生强制刷新',
+    'policy': '奶茶先生策略',
+    'campaignId': '奶茶先生活动编号',
+}
 hosts, tasks, rules = {}, [], []
 for name in sorted(names,key=str.lower):
     key = aliases.get(name,name.lower())
@@ -30,7 +40,10 @@ for name in sorted(names,key=str.lower):
         task='type=cron' in line
         if not task and key in ('mlnb','laoniangjiu'): continue
         for field,value in defaults.items():
-            if field not in ('notify','capture','target'):
+            if field in extra_params:
+                args[field] = value
+                labels[field] = extra_params[field]
+            elif field not in ('notify','capture','target'):
                 line=line.replace('{{{'+field+'}}}',value)
         switch = key if task else key+'_ck'
         if not task:
@@ -54,7 +67,7 @@ lines=[
     '#!homepage=https://github.com/leoqyellow/leo/tree/main/surge',
     '#!requirement=CORE_VERSION>=22',
     '#!arguments='+','.join(labels[k]+':'+v for k,v in args.items()),
-    '#!arguments-desc=1 开启，0 关闭。每个应用的签到和获取凭据可分别设置。日常使用示例：特来电签到设为 1，特来电获取凭据设为 0。晨光兑换目标可填商品关键词，默认自动选择。',
+    '#!arguments-desc=1 开启，0 关闭。每个应用的签到和获取凭据可分别设置。日常使用示例：特来电签到设为 1，特来电获取凭据设为 0。晨光兑换目标可填商品关键词，默认自动选择。特来电免费补签默认关闭，视频和评论需手动完成。',
     '', '[Script]', '# 定时签到', *tasks, '', '# 凭据获取', *rules,
     '', '[MITM]', '#!REQUIREMENT "'+any_capture+'" hostname = %APPEND% '+', '.join(sorted(hosts)), ''
 ]

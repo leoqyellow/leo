@@ -1,0 +1,14 @@
+#!name=活力伊利签到
+#!desc=首次使用请开启凭据获取和 MitM，再打开伊利之家小程序首页。签到后复查记录并汇总积分与成长值。登录过期时需重新获取。
+#!author=TG@ZenMoFiShi（Surge 适配：leoqyellow）
+#!homepage=https://github.com/leoqyellow/leo/tree/main/surge
+#!arguments=hour:8,minute:23,notify:1,capture:0
+#!arguments-desc=hour 设置运行小时，minute 设置分钟。notify 控制通知，capture 控制凭据获取。1 开启，0 关闭。
+
+[Script]
+活力伊利 登录凭据 1 = type=http-request, pattern=^https?:\/\/msmarket\.msx\.digitalyili\.com\/gateway\/api\/.*, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/hlyl.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
+活力伊利 登录凭据 2 = type=http-response, pattern=^https?:\/\/msmarket\.msx\.digitalyili\.com\/gateway\/api\/auth\/.*, requires-body={{{capture}}}, max-size=1048576, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/hlyl.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
+活力伊利签到 = type=cron, cronexp="{{{minute}}} {{{hour}}} * * *", wake-system=true, timeout=120, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/hlyl.js, argument=mode=task&notify={{{notify}}}
+
+[MITM]
+hostname = %APPEND% msmarket.msx.digitalyili.com

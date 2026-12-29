@@ -8,6 +8,8 @@ new Env('一点点奶茶签到');
 必填内容  从网址参数或 JSON 请求体取 token。没有有效 token 时，需要同一账号的 openid 和 unionid 两项尝试续期。
 补充说明  ua 和 referer 分别对应 User-Agent 和 Referer。建议保留完整续期信息，默认不自动填写个人资料。
 
+可选变量 QL_ALITTLE_OPTIONS 示例 autoProfile=false&autoResign=true&shareTask=true&shareCap=100
+
 变量值示例（只粘贴下一行 JSON，替换示例值，不加外层引号）
 {"token":"示例","openid":"示例","unionid":"示例"}
 
@@ -15,12 +17,13 @@ new Env('一点点奶茶签到');
 仅使用本人凭据。青龙不会自动同步手机数据，请在面板填写，勿将真实值写入脚本。
 使用 Node.js 22 或更高版本。只需上传本文件，运行组件已内置。
 
-原作 TG@ZenMoFiShi（Surge 适配：leoqyellow）
+原作 TG@ZenMoFiShi · ZenmoFeiShi/Qx alittle_sign.js v1.0.1
 https://github.com/ZenmoFeiShi/Qx
 */
 const config = {"title": "一点点奶茶签到", "env": "QL_ALITTLE", "keys": ["alittle_qx_auth_v1"], "timeout": 120};
 
 function task({$argument, $persistentStore, $httpClient, $notification, $done, console}, module, exports) {
+$argument += "&" + (process.env.QL_ALITTLE_OPTIONS || "");
 var AL_NAME = "一点点奶茶签到";
 var AL_STORE = "alittle_qx_auth_v1";
 var AL_STATE = "alittle_qx_state_v1";
@@ -205,18 +208,23 @@ function alSleep(ms) { return new Promise(function (resolve) { setTimeout(resolv
 function alArgs() {
   var def = { autoProfile: false, autoResign: true, shareTask: true, shareCap: 100, birthday: "2000-01-01", gender: "3", nickName: "", province: "上海市", city: "上海市", area: "徐汇区" };
   var given = {};
-  if (typeof $argument === "string" && $argument) {
-    var pairs = alParseQuery($argument);
-    for (var k in pairs) {
-      if (k === "mode" || k === "notify" || k === "capture") continue;
-      given[k] = true;
-      var v = pairs[k];
-      if (v === "true") def[k] = true;
-      else if (v === "false") def[k] = false;
-      else if (k === "shareCap") def[k] = parseInt(v, 10) || 100;
-      else def[k] = v;
+  var vars = alParseQuery(typeof $argument === "string" ? $argument : "");
+  Object.keys(def).forEach(function (k) {
+    if (!Object.prototype.hasOwnProperty.call(vars, k) || typeof vars[k] !== "string") return;
+    var v = vars[k].trim();
+    if (!v) return;
+    if (typeof def[k] === "boolean") {
+      if (/^(true|1)$/i.test(v)) def[k] = true;
+      else if (/^(false|0)$/i.test(v)) def[k] = false;
+      else return;
+    } else if (k === "shareCap") {
+      if (!/^\d+$/.test(v) || !Number.isSafeInteger(Number(v))) return;
+      def[k] = Number(v);
+    } else {
+      def[k] = v;
     }
-  }
+    given[k] = true;
+  });
   def._given = given;
   return def;
 }

@@ -1,8 +1,8 @@
 /*
 白帝订奶签到 · Surge 版
-原作 TG@ZenMoFiShi · ZenmoFeiShi/Qx baidi.js v1.0.0
+原作 TG@ZenMoFiShi · ZenmoFeiShi/Qx baidi.js v1.0.1
 https://github.com/ZenmoFeiShi/Qx
-安装同目录的 baidi.sgmodule。进入白帝订奶官方商城小程序首页或签到页，自动签到并核对 30 天奖励。
+安装同目录的 baidi.sgmodule。
 */
 // ---- Surge 平台层（适配 leoqyellow）----
 function __surgeArgValue(name) {
@@ -100,17 +100,18 @@ function bdReadState() {
 
 function bdWriteState(st) {
     try {
+        var cur = bdReadState();
         var clean = {
-            sid: st.sid || "",
+            sid: st.sid || cur.sid || "",
             expiresAt: st.expiresAt || 0,
-            nickname: st.nickname || "",
-            checkinId: st.checkinId || "",
-            capturedAt: st.capturedAt || 0,
-            lastRefreshAt: st.lastRefreshAt || 0,
-            lastCaptureNotifyAt: st.lastCaptureNotifyAt || 0
+            nickname: st.nickname || cur.nickname || "",
+            checkinId: st.checkinId || cur.checkinId || "",
+            capturedAt: st.capturedAt || cur.capturedAt || 0,
+            lastRefreshAt: st.lastRefreshAt || cur.lastRefreshAt || 0,
+            lastCaptureNotifyAt: Math.max(st.lastCaptureNotifyAt || 0, cur.lastCaptureNotifyAt || 0)
         };
         $persistentStore.write(JSON.stringify(clean), BD_STORE_KEY);
-    } catch (e) { console.log(BD_TITLE + " 写入本地存储异常"); }
+    } catch (e) { console.log(BD_TITLE + " | 写入本地存储异常: " + e); }
 }
 
 function bdHeader(headers, name) {
@@ -302,9 +303,19 @@ function bdRewardLines(before, after) {
     return lines;
 }
 
+function bdValidSid(v) {
+    var s = String(v === undefined || v === null ? "" : v).replace(/^\s+|\s+$/g, "");
+    if (s.length < 10) return "";
+    var low = s.toLowerCase();
+    if (low === "null" || low === "undefined") return "";
+    return s;
+}
+
 function bdIsOurShop(url, headers) {
     try {
         var u = String(url || "");
+        var hostMatch = u.match(/^https?:\/\/([^\/:?#]+)/i);
+        var host = hostMatch ? hostMatch[1].toLowerCase() : "";
         var q = {};
         var qs = u.split("?")[1] || "";
         qs.split("&").forEach(function (kv) {
@@ -312,18 +323,31 @@ function bdIsOurShop(url, headers) {
             var i = kv.indexOf("=");
             var k = i >= 0 ? kv.slice(0, i) : kv;
             var v = i >= 0 ? kv.slice(i + 1) : "";
-            try { q[decodeURIComponent(k)] = decodeURIComponent(v); } catch (e) { q[k] = v; }
+            var dk = k, dv = v;
+            try { dk = decodeURIComponent(k); dv = decodeURIComponent(v); } catch (e) {}
+            q[dk] = dv;
         });
         var ref = String(bdHeader(headers, "Referer") || "");
         var mRef = ref.match(/servicewechat\.com\/([^\/]+)\//i);
-        if (mRef && mRef[1] !== BD_APP_ID) return false;
-        var apps = [q.app_id, q.appId].filter(Boolean);
-        var stores = [q.kdt_id, q.kdtId].filter(Boolean);
-        var shop = String(bdHeader(headers,"Cookie") || "").match(/(?:^|;\s*)_kdt_id_=([^;]+)/);
-        if (shop && shop[1] !== BD_KDT_ID) return false;
-        if (apps.some(x => x !== BD_APP_ID) || stores.some(x => x !== BD_KDT_ID)) return false;
-        return apps.length + stores.length > 0;
+        var refApp = mRef ? mRef[1] : "";
+        if (refApp && refApp !== BD_APP_ID) return false;
+
+        var kdtQ = String(q.kdt_id || q.kdtId || q.KDT_ID || "");
+        var appQ = String(q.app_id || q.appId || q.APP_ID || "");
+        if (kdtQ && kdtQ !== BD_KDT_ID) return false;
+        if (appQ && appQ !== BD_APP_ID) return false;
+        var storeCookie = String(bdHeader(headers,"Cookie") || "").match(/(?:^|;\s*)_kdt_id_=([^;]+)/);
+        if (storeCookie && storeCookie[1] !== BD_KDT_ID) return false;
+        if (host === "shop19400645.youzan.com" || host === "shop19400645.m.youzan.com") return true;
+        if (host !== "h5.youzan.com" && host !== "h5.m.youzan.com") return false;
+        if (refApp === BD_APP_ID || kdtQ === BD_KDT_ID || appQ === BD_APP_ID) return true;
+
+        var ck = String(bdHeader(headers, "cookie") || "");
+        var mK = ck.match(/(?:^|;\s*)_kdt_id_=(\d+)/);
+        if (mK && mK[1] === BD_KDT_ID) return true;
+        return false;
     } catch (e) {
+        console.log(BD_TITLE + " | 店铺归属判断异常，已忽略本次捕获");
         return false;
     }
 }
@@ -331,8 +355,10 @@ function bdIsOurShop(url, headers) {
 function bdCapture() {
     try {
         var reqH = ($request && $request.headers) || {};
-        if (!bdIsOurShop($request && $request.url, reqH)) {
-            console.log(BD_TITLE + " 捕获忽略：非白帝店铺参数");
+        var url = String(($request && $request.url) || "");
+        var shortPath = url.split("?")[0].replace(/^https?:\/\/[^\/]+/i, "");
+        if (!bdIsOurShop(url, reqH)) {
+            console.log(BD_TITLE + " | 捕获忽略：非白帝店铺归属 " + shortPath);
             bdDone({});
             return;
         }
@@ -341,40 +367,67 @@ function bdCapture() {
         if (rawExtra) {
             try {
                 var ed = typeof rawExtra === "string" ? JSON.parse(rawExtra) : rawExtra;
-                if (ed && ed.sid) sid = String(ed.sid);
-            } catch (e) {}
+                if (ed && ed.sid !== undefined && ed.sid !== null) sid = bdValidSid(ed.sid);
+            } catch (e) {
+                console.log(BD_TITLE + " | Extra-Data 解析失败，回退 Cookie 读取");
+            }
         }
         if (!sid) {
             var ck = bdHeader(reqH, "cookie");
             if (ck) {
                 var m = String(ck).match(/(?:^|;\s*)KDTWEAPPSESSIONID=([^;]+)/i);
-                if (m) sid = m[1].trim();
+                if (m) sid = bdValidSid(m[1]);
             }
         }
-        if (sid && sid.length >= 10) {
-            var st = bdReadState();
-            var hadOld = !!st.sid;
-            var oldNotifyAt = st.lastCaptureNotifyAt || 0;
-            if (st.sid !== sid) {
-                st.sid = sid;
-                st.capturedAt = Date.now();
-                st.expiresAt = 0;
-                var now = Date.now();
-                if (!hadOld) {
+        if (!sid) {
+            console.log(BD_TITLE + " | 命中规则但未提取到有效 sid（" + shortPath + "），已透传");
+            bdDone({});
+            return;
+        }
+
+        var st = bdReadState();
+        var now = Date.now();
+        var hadOld = !!bdValidSid(st.sid);
+        var oldSid = st.sid || "";
+
+        if (!hadOld) {
+            st.sid = sid;
+            st.capturedAt = now;
+            st.expiresAt = 0;
+            st.lastCaptureNotifyAt = now;
+            bdWriteState(st);
+            console.log(BD_TITLE + " | 首次捕获 sid 成功，已保存");
+            bdNotify("登录凭据已保存", "已保存登录凭证\n每日定时签到会自动执行，CK 随每次运行自动续期");
+        } else if (oldSid !== sid) {
+            st.sid = sid;
+            st.capturedAt = now;
+            st.expiresAt = 0;
+            if (now - (st.lastCaptureNotifyAt || 0) > 30000) {
+                st.lastCaptureNotifyAt = now;
+                bdWriteState(st);
+                console.log(BD_TITLE + " | 捕获到新 sid，已替换并通知");
+                bdNotify("登录凭据已更新", "检测到新的登录凭证，已自动替换本地 CK");
+            } else {
+                bdWriteState(st);
+                console.log(BD_TITLE + " | 30 秒内连续轮换 sid，最新 sid 已静默保存");
+            }
+        } else {
+            if (now - (st.lastCaptureNotifyAt || 0) > 60000) {
+                var latest = bdReadState();
+                if (now - (latest.lastCaptureNotifyAt || 0) > 60000) {
                     st.lastCaptureNotifyAt = now;
                     bdWriteState(st);
-                    bdNotify("登录凭据已保存", "每天自动签到并尝试续期");
-                } else if (now - oldNotifyAt > 30000) {
-                    st.lastCaptureNotifyAt = now;
-                    bdWriteState(st);
-                    bdNotify("登录凭据已更新", "之后将使用新凭据签到");
+                    console.log(BD_TITLE + " | 确认本地 sid 一致有效，已发送已就绪确认");
+                    bdNotify("登录凭据已就绪", "本地已保存相同登录凭证，无需重复抓取\n直接运行签到任务即可，CK 每日自动续期");
                 } else {
-                    bdWriteState(st);
+                    console.log(BD_TITLE + " | 并发确认去重，本次静默透传");
                 }
+            } else {
+                console.log(BD_TITLE + " | 相同 sid 60 秒冷却内，静默透传");
             }
         }
     } catch (e) {
-        console.log(BD_TITLE + " 捕获异常: " + e);
+        console.log(BD_TITLE + " | 捕获异常: " + e);
     }
     bdDone({});
 }

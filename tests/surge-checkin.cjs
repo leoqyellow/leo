@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const dir = require('node:path').join(__dirname, '../surge');
-const names = 'CalShot GQSH LKXDYF LaiChong NIO Nodeseek_NsCheckin SLY XXCD alittle_sign cmcc_sign hongze laoniangjiu midea mixc_signin pdddk pingme qqmusic t3 teld wetalk wxnwhchd wytc ymxk ncxs weigang mlnb baidi chenguang'.split(' ');
+const names = 'CalShot GQSH LKXDYF LaiChong NIO Nodeseek_NsCheckin SLY XXCD alittle_sign cmcc_sign hongze laoniangjiu midea mixc_signin pdddk pingme qqmusic t3 teld wetalk wxnwhchd wytc ymxk ncxs weigang mlnb baidi chenguang hlyl'.split(' ');
 const read = file => fs.readFileSync(dir + '/' + file, 'utf8');
 
 async function run(name, {arg='mode=task', url='https://example.invalid/', headers, response, store={}, failWrite=false, status=200, body='{}', error=null}={}) {
@@ -25,7 +25,7 @@ async function run(name, {arg='mode=task', url='https://example.invalid/', heade
     $httpClient: {post:http, get:http}, setTimeout, clearTimeout
   };
   if (headers) context.$request={url,method:'POST',headers,body:'{}'};
-  if (response) context.$response={status:200,headers:{},body:'{}'};
+  if (response) context.$response={status:200,headers:{},body};
   vm.runInNewContext(read(name+'.js'),context,{filename:name+'.js', timeout:1500});
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(done.length,1,name+' '+arg+' completion');
@@ -80,7 +80,52 @@ async function run(name, {arg='mode=task', url='https://example.invalid/', heade
     }
     assert.ok(!shopRule(key).test(base+'kdt_id=0'));
   }
+  const captureArg='mode=capture&capture=1';
+  const cg=await run('chenguang',{arg:captureArg,response:true,
+    headers:{Referer:'https://servicewechat.com/wx932ecb7b1a882869/1/'},
+    url:'https://www.tianshangding.net/XcxWebService/TsdXcx.asmx/GetOpenid_v2',
+    body:JSON.stringify({data:{openid:marker,sessionKey:'do-not-save'}})});
+  assert.equal(JSON.parse(cg.store.chenguang_milk_qx_v1).openid,marker);
+  assert.ok(!cg.store.chenguang_milk_qx_v1.includes('do-not-save'));
+  const bdUrl='https://h5.m.youzan.com/page?kdt_id=19208477';
+  assert.ok(shopRule('baidi').test(bdUrl));
+  const bd={arg:captureArg,url:bdUrl,headers:{Cookie:'KDTWEAPPSESSIONID='+marker},
+    store:{baidi_milk_qx_v1:JSON.stringify({sid:marker,lastCaptureNotifyAt:Date.now()-61000})}};
+  assert.equal((await run('baidi',bd)).notices.length,1);
+  assert.equal((await run('baidi',bd)).notices.length,0);
+  const al=(await run('alittle_sign',{arg:'mode=task&autoProfile=0&autoResign=FALSE&shareTask=0&shareCap=0'})).context.alArgs();
+  assert.deepEqual([al.autoProfile,al.autoResign,al.shareTask,al.shareCap],[false,false,false,0]);
+  for(const opt of ['', '&freeMakeup=1']) {
+    const {context:c}=await run('teld',{arg:'mode=task'+opt});
+    const requests=[], messages=[];
+    let signed=false;
+    c.teldLoad=()=>({telda:'a',teldb:'b',teldaExp:Date.now()/1000+3600});
+    c.teldClientId=()=>'test';
+    c.teldActivityList=async()=>[];
+    c.teldSleep=async()=>{};
+    c.teldNotify=(...args)=>messages.push(args.join(' '));
+    c.teldCall=async(state,base,sid)=>{
+      requests.push(sid);
+      switch(sid){
+        case 'ProSrv-GetCheckInStatus':return {state:1,data:{ChallengeID:1,FreeMakeUpCount:signed?0:1,CompleteDailyTask:signed?2:0}};
+        case 'ProSrv-GetCheckInMakeUpData':return {state:1,data:{MissDaysList:signed?[]:['2026-12-21']}};
+        case 'ProSrv-MakeUpCheckIn':signed=true;return {state:1,data:{IsMakeUpSuccess:true}};
+        case 'ProSrv-GetCheckInTask':return {state:1,data:{DailyTasks:[{TaskType:5,TaskName:'评论'},{TaskType:6,TaskName:'视频'}]}};
+        default:assert.fail(sid);
+      }
+    };
+    await c.teldTask();
+    assert.equal(requests.filter(x=>x==='ProSrv-MakeUpCheckIn').length,opt?1:0);
+    if(!opt) assert.deepEqual(requests,['ProSrv-GetCheckInStatus','ProSrv-GetCheckInTask']);
+    assert.match(messages.join(' '),opt?/今日已签到/:/手动.*视频.*评论/);
+  }
+  const failedSave=await run('hlyl',{arg:captureArg,failWrite:true,response:true,
+    url:'https://msmarket.msx.digitalyili.com/gateway/api/auth/login',
+    headers:{'tenant-id':'1559474730809618433'},body:JSON.stringify({data:{accessToken:marker}})});
+  assert.match(failedSave.notices.flat().join(' '),/保存失败/);
   const shops=[
+    ['hlyl','hlyl_qx_state_v1','https://msmarket.msx.digitalyili.com/gateway/api/test',
+      {'access-token':marker,'tenant-id':'1559474730809618433'}, {'tenant-id':'999'}],
     ['baidi','baidi_milk_qx_v1','https://h5.youzan.com/page?kdt_id=19208477',
       {Cookie:'KDTWEAPPSESSIONID='+marker}, {Referer:'https://servicewechat.com/wx4aecbcde2d174feb/1/'}],
     ['chenguang','chenguang_milk_qx_v1','https://vip.tianshangding.net/api/test?vipId='+marker,

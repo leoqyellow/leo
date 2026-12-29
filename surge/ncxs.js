@@ -1,8 +1,8 @@
 /*
 奶茶先生签到 · Surge 版
-原作 TG@ZenMoFiShi · ZenmoFeiShi/Qx ncxs.js v1.0.0
+原作 TG@ZenMoFiShi · ZenmoFeiShi/Qx ncxs.js v1.0.1
 https://github.com/ZenmoFeiShi/Qx
-安装同目录的 ncxs.sgmodule。进入奶茶先生小程序首页或签到页，之后每天签到并核对累计奖励。
+安装同目录的 ncxs.sgmodule。
 */
 // ---- Surge 平台层（适配 leoqyellow）----
 function __surgeArgValue(name) {
@@ -452,19 +452,21 @@ function ncxsFinish() {
 }
 
 function ncxsRunTask() {
-  var policy = "";
-  var args = {};
-  try {
-    if (typeof $argument === "string" && $argument) {
-      var pairs = $argument.split("&");
-      for (var i = 0; i < pairs.length; i++) {
-        var p = pairs[i].split("=");
-        if (p.length >= 2) args[decodeURIComponent(p[0])] = decodeURIComponent(p.slice(1).join("="));
-      }
+  var vars = Object.create(null);
+  String(typeof $argument === "string" ? $argument : "").split("&").forEach(function(pair) {
+    var i = pair.indexOf("=");
+    if (i < 1) return;
+    try { vars[decodeURIComponent(pair.slice(0,i))] = decodeURIComponent(pair.slice(i+1)); } catch (_) {}
+  });
+  var args = Object.create(null);
+  ["policy", "force", "manual", "campaignId"].forEach(function (k) {
+    if (Object.prototype.hasOwnProperty.call(vars, k) && typeof vars[k] === "string") {
+      args[k] = vars[k].trim();
     }
-  } catch (e) {}
-  if (args.policy) policy = args.policy;
-  var forceRefresh = args.force === "1" || args.force === "true";
+  });
+  if (args.campaignId === "自动") delete args.campaignId;
+  var policy = args.policy === "默认" ? "" : (args.policy || "");
+  var forceRefresh = /^(1|true)$/i.test(args.force || "");
   var state = ncxsReadState();
   if (!state.xuser && !state.token) {
     __surgeNotify("奶茶先生", "尚未获取登录凭据", "请打开奶茶先生小程序的首页或签到页");

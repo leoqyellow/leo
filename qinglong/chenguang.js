@@ -15,7 +15,7 @@ new Env('晨光牛奶新鲜订签到');
 仅使用本人凭据。青龙不会自动同步手机数据，请在面板填写，勿将真实值写入脚本。
 使用 Node.js 22 或更高版本。只需上传本文件，运行组件已内置。
 
-原作 TG@ZenMoFiShi · ZenmoFeiShi/Qx chenguang.js v1.0.0
+原作 TG@ZenMoFiShi · ZenmoFeiShi/Qx chenguang.js v1.0.2
 https://github.com/ZenmoFeiShi/Qx
 */
 const config = {"title": "晨光牛奶新鲜订签到", "env": "QL_CHENGUANG", "keys": ["chenguang_milk_qx_v1"], "timeout": 120};
@@ -125,12 +125,22 @@ function cgWriteState(st) {
         "pointsCache", "capturedAt", "lastRefreshAt",
         "lastCaptureNotifyKey", "lastCaptureNotifyAt"
     ];
-    var clean = {};
+    var cur = cgReadState();
+    var merged = {};
     for (var i = 0; i < keep.length; i++) {
         var k = keep[i];
-        if (st[k] !== undefined && st[k] !== null) clean[k] = st[k];
+        if (cur[k] !== undefined && cur[k] !== null) merged[k] = cur[k];
+        if (st[k] !== undefined && st[k] !== null && st[k] !== "") merged[k] = st[k];
     }
-    try { $persistentStore.write(JSON.stringify(clean), CG_KEY); } catch (e) { console.log(CG_TITLE + " 写入本地存储异常"); }
+    if (st.openid === undefined || st.openid === "") {
+        if (cur.openid) merged.openid = cur.openid;
+    }
+    if (st.vipId === undefined || st.vipId === "") {
+        if (cur.vipId) merged.vipId = cur.vipId;
+    }
+    merged.lastCaptureNotifyAt = Math.max(st.lastCaptureNotifyAt || 0, cur.lastCaptureNotifyAt || 0);
+    merged.capturedAt = Math.max(st.capturedAt || 0, cur.capturedAt || 0);
+    try { $persistentStore.write(JSON.stringify(merged), CG_KEY); } catch (e) { console.log(CG_TITLE + " | 写入本地存储异常: " + e); }
 }
 
 function cgHeader(h, name) {
@@ -255,30 +265,33 @@ function cgCapture() {
         var beforeId = st.vipId || st.openid || "";
         var url = ($request && $request.url) || "";
         var reqH = ($request && $request.headers) || {};
+        var shortPath = String(url).split("?")[0].replace(/^https?:\/\/[^\/]+/i, "");
 
         var ua = cgHeader(reqH, "User-Agent");
         var ref = cgHeader(reqH, "Referer");
         var app = String(ref || "").match(/servicewechat[.]com[/](wx[a-z0-9]+)/i);
         if (app && app[1] !== "wx932ecb7b1a882869") return cgDone({});
         if (ua && ua.indexOf("MicroMessenger") >= 0) st.ua = ua;
-        if (ref && ref.indexOf("servicewechat.com") >= 0) st.referer = ref;
+        if (ref && ref.indexOf("servicewechat.com") >= 0 && ref.indexOf("wx932ecb7b1a882869") >= 0) st.referer = ref;
 
         var qOpenid = cgParam(url, "openid");
         if (qOpenid && qOpenid.length >= 10) st.openid = qOpenid;
         var qNz = cgParam(url, "nzid");
-        if (qNz && /^[A-Za-z]{2,8}\d+$/.test(qNz)) st.nzid = qNz;
+        if (qNz && /^CGRY\d+$/i.test(qNz)) st.nzid = qNz;
         var qCom = cgParam(url, "comid");
-        if (qCom && /^[A-Za-z]{3,6}$/.test(qCom)) st.comId = qCom;
+        if (qCom && qCom === CG_COM) st.comId = qCom;
         var qVip = cgParam(url, "vipId");
         if (qVip && qVip.length >= 16 && qVip !== "undefined" && qVip !== "null") st.vipId = qVip;
 
         if (typeof $response !== "undefined" && $response) {
             var j = cgParse($response.body || "");
-            if (url.indexOf("GetOpenid_v2") >= 0 || url.indexOf("Get_sessionKey") >= 0) {
+            if (/getopenid_v2|get_sessionkey/i.test(url)) {
                 if (j && typeof j === "object") {
-                    if (j.openid) st.openid = String(j.openid);
+                    var src = j;
+                    if (!src.openid && j.data && typeof j.data === "object") src = j.data;
+                    if (src.openid) st.openid = String(src.openid);
                 }
-            } else if (url.indexOf("get_vipId") >= 0) {
+            } else if (/get_vipid/i.test(url)) {
                 var m = cgPickMember(j);
                 if (m) cgApplyMember(st, m);
             }
@@ -286,32 +299,54 @@ function cgCapture() {
             var bj = cgParse($request.body);
             if (bj && typeof bj === "object") {
                 if (!st.vipId && bj.vipId && String(bj.vipId).length >= 16) st.vipId = String(bj.vipId);
-                if (bj.comId && /^[A-Za-z]{3,6}$/.test(String(bj.comId))) st.comId = String(bj.comId);
+                if (bj.comId && String(bj.comId) === CG_COM) st.comId = String(bj.comId);
             }
         }
 
+        if (!st.comId) st.comId = CG_COM;
         var spid = cgParam(url, "spid");
         if (spid && /jifen/i.test(url)) st.targetSpid = spid;
 
         if (!st.vipId && !st.openid) return cgDone({});
         st.capturedAt = Date.now();
-        cgWriteState(st);
 
         var nowId = st.vipId || "";
-        if (nowId && nowId !== st.lastCaptureNotifyKey && (Date.now() - (st.lastCaptureNotifyAt || 0) > 6 * 3600 * 1000 || nowId !== beforeId)) {
-            st.lastCaptureNotifyKey = nowId;
-            st.lastCaptureNotifyAt = Date.now();
+        var nowKey = nowId || st.openid || "";
+        var didNotify = false;
+        if (nowKey) {
+            var latest = cgReadState();
+            var lastKey = latest.lastCaptureNotifyKey || "";
+            var lastAt = latest.lastCaptureNotifyAt || st.lastCaptureNotifyAt || 0;
+            var now = Date.now();
+            if (!lastKey || nowKey !== lastKey || (now - lastAt > 6 * 3600 * 1000)) {
+                st.lastCaptureNotifyKey = nowKey;
+                st.lastCaptureNotifyAt = now;
+                cgWriteState(st);
+                didNotify = true;
+                var tail = cgTailPhone(st.telephone);
+                if (nowId) {
+                    cgNotify(
+                        "登录凭据已" + (hadCk && nowId !== beforeId ? "更新" : "获取"),
+                        "凭证：" + (st.openid ? "openid + vipId（支持自动刷新）" : "vipId 已捕获") +
+                        (tail ? "\n手机号尾号：" + tail : "") +
+                        "\n同一账号 6 小时内不重复提醒"
+                    );
+                } else {
+                    cgNotify(
+                        "登录凭据已保存",
+                        "已捕获 openid 登录凭证（运行任务时自动换取会员信息）" +
+                        (tail ? "\n手机号尾号：" + tail : "") +
+                        "\n同一账号 6 小时内不重复提醒"
+                    );
+                }
+            }
+        }
+        if (!didNotify) {
             cgWriteState(st);
-            var tail = cgTailPhone(st.telephone);
-            cgNotify(
-                "登录凭据已" + (hadCk && nowId !== beforeId ? "更新" : "获取"),
-                "凭证：" + (st.openid ? "openid + vipId（支持自动刷新）" : "vipId 已捕获") +
-                (tail ? "\n手机号尾号：" + tail : "") +
-                "\n同一账号重复打开小程序不再提醒"
-            );
+            console.log(CG_TITLE + " | 捕获处理完成（" + shortPath + "，openid:" + (st.openid ? "有" : "无") + " vipId:" + (st.vipId ? "有" : "无") + "，去重或冷却中不重复通知）");
         }
     } catch (e) {
-        try { console.log(CG_TITLE + " 捕获异常已放行: " + e); } catch (e2) {}
+        try { console.log(CG_TITLE + " | 捕获异常已放行: " + e); } catch (e2) {}
     }
     cgDone({});
 }

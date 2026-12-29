@@ -1,22 +1,8 @@
 /*
-特来电签到与 CK 自动刷新（Surge 版）
-
-原作者：TG@ZenMoFiShi
-原版：Quantumult X teld.js v1.0.0（https://github.com/ZenmoFeiShi/Qx）
-Surge 适配：leoqyellow
-
-说明：特来电小程序每日签到，自动获取并刷新登录态；只签已在小程序开始打卡的奖品，
-未开始打卡时通知可选奖品。先在特来电小程序「我的 → 签到」选择一个奖品并开始打卡，
-再进入签到页一次完成凭证捕获，之后每天 08:25 自动签到。
-
-安装同目录的 teld.sgmodule 即可；手动配置如下：
-
-[Script]
-特来电 CK 捕获 = type=http-request, pattern=^https:\/\/sgi\.teld\.(?:cn|cc)\/api\/[Ii]nvoke, requires-body={{{capture}}}, max-size=1048576, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/teld.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
-特来电签到 = type=cron, cronexp="{{{minute}}} {{{hour}}} * * *", wake-system=true, timeout=60, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/teld.js, argument=mode=task&notify={{{notify}}}
-
-[MITM]
-hostname = %APPEND% sgi.teld.cn, sgi.teld.cc
+特来电签到 · Surge 版
+原作 TG@ZenMoFiShi · ZenmoFeiShi/Qx teld.js v1.2.0
+https://github.com/ZenmoFeiShi/Qx
+安装同目录的 teld.sgmodule。
 */
 const TELD_NAME = "特来电";
 const TELD_STORE = "teld_surge_auth_v1";
@@ -416,7 +402,12 @@ function teldReward(info) {
 function teldProgressText(info) {
     const days = Number(info && info.ContinuousDays) || 0;
     const target = Number(info && info.TargetDays) || 0;
-    return "连续签到 " + days + " 天" + (target > 0 ? " / 目标 " + target + " 天" : "");
+    const surplusRaw = Number(info && info.SurplusDays);
+    const surplus = isNaN(surplusRaw) ? (target > 0 ? Math.max(target - days, 0) : 0) : surplusRaw;
+    let text = "连续签到 " + days + " 天";
+    if (target > 0) text += " / 目标 " + target + " 天";
+    if (target > 0) text += " · 还差 " + (surplus > 0 ? surplus : 0) + " 天";
+    return text;
 }
 
 function teldActName(act) {
@@ -630,6 +621,29 @@ async function teldActivityList(state, clientId) {
     return json.data.filter(function (act) { return act && act.ActivityId; });
 }
 
+function teldTaskIsDone(t) {
+    if (!t) return false;
+    if (t.IsCompleted === true || t.IsCompleted === 1 || t.IsCompleted === "1") return true;
+    const target = Number(t.TaskTarget) || 0;
+    const done = Number(t.TaskComplete) || 0;
+    return target > 0 && done >= target;
+}
+
+function teldTaskLabel(t) {
+    const name = String((t && t.TaskName) || "任务");
+    const target = Number(t && t.TaskTarget) || 0;
+    const done = Number(t && t.TaskComplete) || 0;
+    return teldTaskIsDone(t) ? name + "(已完成)" : name + (target > 1 ? "(" + done + "/" + target + ")" : "");
+}
+
+function teldTaskKind(t) {
+    const type = Number(t && t.TaskType);
+    if (type === 6) return "video";
+    if (type === 5) return "comment";
+    if (type === 1 || type === 2 || type === 8) return "invite";
+    return "manual";
+}
+
 async function teldTask() {
     const state = teldLoad();
     if (!state.telda || !state.teldb) {
@@ -689,28 +703,141 @@ async function teldTask() {
         teldChosenSave(state, info.ActivityID, name, info.TargetDays);
         teldSave(state);
     }
-    const calendar = Array.isArray(info.CheckInCalendar) ? info.CheckInCalendar : [];
-    const todayRec = calendar.find(function (item) { return String(item.Date || "").slice(0, 10) === day.today; });
-    const signed = todayRec ? !!todayRec.IsSuccess : info.CompleteDailyTask === 2;
-    if (signed) {
-        teldLog("今日已签到，" + teldProgressText(info) + (name ? "，奖品：" + name : ""));
-        teldNotify("今日已签到", teldProgressText(info) + (name ? "\n奖品：" + name : ""));
+    async function refreshStatus() {
+        const s = await pro("ProSrv-GetCheckInStatus", { YearMonth: teldCst().ym });
+        if (String(s.state) === "1" && s.data) info = s.data;
+        return s;
+    }
+    function todaySigned() {
+        const cal = Array.isArray(info.CheckInCalendar) ? info.CheckInCalendar : [];
+        const rec = cal.find(function (x) { return String(x.Date || "").slice(0, 10) === teldCst().today; });
+        return Number(info.CompleteDailyTask) === 2 || !!(rec && rec.IsSuccess);
+    }
+    function progressLine() {
+        const base = teldProgressText(info);
+        return info.TotalDays != null ? base + "（累计 " + info.TotalDays + " 天）" : base;
+    }
+    function makeupSuffix(madeDates, extraNote) {
+        let s = "";
+        if (madeDates.length) s += "\n补卡记录：已用免费补签卡补 " + madeDates.join("、") + "（剩免费补签 " + (Number(info.FreeMakeUpCount) || 0) + " 张）";
+        if (extraNote) s += "\n" + extraNote;
+        return s;
+    }
+
+    const allowMakeup = /(?:^|&)freeMakeup=(?:1|true)(?:&|$)/i.test(typeof $argument === "string" ? $argument : "");
+    const madeDates = [];
+    let leftMissDays = 0;
+    if (allowMakeup) {
+        for (let m = 0; m < 5; m++) {
+            const mk = await pro("ProSrv-GetCheckInMakeUpData", { ChallengeID: info.ChallengeID });
+            const md = (mk && mk.data) || {};
+            const list = Array.isArray(md.MissDaysList) ? md.MissDaysList : [];
+            leftMissDays = Number(md.TotalMissDays != null ? md.TotalMissDays : list.length) || 0;
+            if (!list.length || leftMissDays <= 0) { leftMissDays = 0; break; }
+            if ((Number(info.FreeMakeUpCount) || 0) <= 0) break;
+            const mr = await pro("ProSrv-MakeUpCheckIn", { MakeUpType: 1 });
+            if (String(mr && mr.state) === "1" && mr.data && mr.data.IsMakeUpSuccess) {
+                const dstr = String(mr.data.MakeUpDate || list[0] || "").slice(0, 10).slice(5);
+                madeDates.push(dstr || "漏签日");
+                teldLog("免费补签卡补卡成功：" + (dstr || ""));
+                await refreshStatus();
+                await teldSleep(600);
+            } else {
+                teldLog("免费补签未完成：" + String((mr && mr.errmsg) || (mr && mr.errcode) || "未知原因"));
+                break;
+            }
+        }
+        if (madeDates.length) {
+            const mkAfter = await pro("ProSrv-GetCheckInMakeUpData", { ChallengeID: info.ChallengeID });
+            const ma = (mkAfter && mkAfter.data) || {};
+            leftMissDays = Number(ma.TotalMissDays != null ? ma.TotalMissDays : (Array.isArray(ma.MissDaysList) ? ma.MissDaysList.length : 0)) || 0;
+        }
+    }
+    if (allowMakeup) await refreshStatus();
+    const extraMissNote = leftMissDays > 0 ? ("仍有 " + leftMissDays + " 天漏签未补（免费补签卡不足）") : "";
+    if (todaySigned()) {
+        const msg = progressLine() + (name ? "\n奖品：" + name : "") + makeupSuffix(madeDates, extraMissNote);
+        teldLog("今日已签到，" + progressLine() + (madeDates.length ? "，已补 " + madeDates.join("、") : ""));
+        teldNotify("今日已签到", msg);
         return;
     }
-    const result = await pro("ProSrv-CompleteCheckInTask", {});
-    if (String(result.state) !== "1") {
-        if (/已签到|已打卡|已完成/.test(String(result.errmsg || ""))) {
-            teldNotify("今日已签到", String(result.errmsg));
-            return;
+
+    async function completeDirect() {
+        const result = await pro("ProSrv-CompleteCheckInTask", {});
+        if (String(result.state) !== "1") {
+            const rmsg = String(result.errmsg || "");
+            if (/已签到|已打卡|已完成/.test(rmsg)) {
+                await refreshStatus();
+                teldNotify("今日已签到", rmsg + makeupSuffix(madeDates, extraMissNote));
+                return true;
+            }
+            return false;
         }
-        throw new Error(result.errmsg || result.errcode || "签到失败");
+        const r = result.data || {};
+        if (!r.IsCheckInSuccess) throw new Error("签到未成功");
+        await refreshStatus();
+        const target = Number(info.TargetDays) || 0;
+        const days = Number(r.ContinuousDays) || Number(info.ContinuousDays) || 0;
+        const total = Number(r.TotalDays) || Number(info.TotalDays) || 0;
+        let progress = "连续签到 " + days + " 天";
+        if (target > 0) progress += " / 目标 " + target + " 天 · 还差 " + Math.max(target - days, 0) + " 天（累计 " + total + " 天）";
+        else progress += " · 累计 " + total + " 天";
+        const reward = teldReward(r) || name;
+        teldLog("签到成功，" + progress + (reward ? "，奖品：" + reward : ""));
+        teldNotify("签到成功", progress + (reward ? "\n奖品：" + reward : "") + makeupSuffix(madeDates, extraMissNote));
+        return true;
     }
-    const r = result.data || {};
-    if (!r.IsCheckInSuccess) throw new Error("签到未成功");
-    const progress = "连续签到 " + (r.ContinuousDays || 0) + " 天 · 累计 " + (r.TotalDays || 0) + " 天";
-    const reward = teldReward(r) || name;
-    teldLog("签到成功，" + progress + (reward ? "，奖品：" + reward : ""));
-    teldNotify("签到成功", progress + (reward ? "\n奖品：" + reward : ""));
+
+    let tkRes = await pro("ProSrv-GetCheckInTask", { MakeUpDate: "" });
+    let daily = (tkRes && tkRes.data && Array.isArray(tkRes.data.DailyTasks)) ? tkRes.data.DailyTasks : [];
+    if (String(tkRes.state) !== "1" || !daily.length) {
+        const ok0 = await completeDirect();
+        if (!ok0) throw new Error("签到失败");
+        return;
+    }
+
+    const pending = daily.filter(function (t) { return !teldTaskIsDone(t); });
+    if (!pending.length) {
+        const ok = await completeDirect();
+        if (!ok) {
+            await refreshStatus();
+            teldNotify("任务完成待确认打卡", progressLine() + (name ? "\n奖品：" + name : "") + "\n任务已上报完成，请在小程序查看今日打卡状态" + makeupSuffix(madeDates, extraMissNote));
+        }
+        return;
+    }
+
+    const manualList = pending.filter(function (t) { return teldTaskKind(t) === "manual"; });
+    const inviteList = pending.filter(function (t) { return teldTaskKind(t) === "invite"; });
+    const videoLeft = pending.filter(function (t) { return teldTaskKind(t) === "video"; });
+    const commentLeft = pending.filter(function (t) { return teldTaskKind(t) === "comment"; });
+    if (manualList.length || videoLeft.length || commentLeft.length) {
+        const parts = manualList.map(teldTaskLabel).concat(videoLeft.map(teldTaskLabel), commentLeft.map(teldTaskLabel));
+        if (inviteList.length) parts.push(...inviteList.map(teldTaskLabel));
+        const body = progressLine() + (name ? "\n奖品：" + name : "") +
+            "\n需手动完成：" + parts.join("；") +
+            "\n请在小程序手动处理，完成后重新运行签到" +
+            makeupSuffix(madeDates, extraMissNote);
+        teldLog("今日待手动完成：" + parts.join("、"));
+        teldNotify("今日打卡需你手动处理", body);
+        return;
+    }
+
+    const inviteNames = inviteList.map(teldTaskLabel).join("、");
+    if (allowMakeup && Number(info.FreeMakeUpCount) > 0) {
+        const result = await pro("ProSrv-MakeUpCheckIn", { MakeUpType: 1 });
+        if (String(result.state) === "1" && result.data && result.data.IsMakeUpSuccess) {
+            madeDates.push(String(result.data.MakeUpDate || teldCst().today).slice(5, 10));
+            await refreshStatus();
+            if (todaySigned()) {
+                teldNotify("签到成功（免费补签抵扣）", progressLine() + makeupSuffix(madeDates));
+                return;
+            }
+        }
+    }
+    const hint = allowMakeup && Number(info.FreeMakeUpCount) > 0
+        ? "如今日漏签，下次运行将尝试使用免费补签卡。"
+        : "请在今天结束前完成邀请任务。";
+    teldNotify("邀请任务待完成", progressLine() + "\n" + inviteNames + "\n" + hint + makeupSuffix(madeDates, extraMissNote));
 }
 
 function teldMode() {

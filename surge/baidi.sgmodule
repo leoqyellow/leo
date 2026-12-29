@@ -6,8 +6,8 @@
 #!arguments-desc=hour 设置运行小时，minute 设置分钟。notify 控制通知，capture 控制凭据获取。1 开启，0 关闭。
 
 [Script]
-白帝订奶 登录凭据 1 = type=http-request, pattern=^https:\/\/h5\.youzan\.com\/.*[?&](?:(?:kdt_id|kdtId)=19208477|(?:app_id|appId)=wxa1dd37e8fb080d9a)(?:&|$), timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/baidi.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
+白帝订奶 登录凭据 1 = type=http-request, pattern=^https:\/\/(?:h5(?:\.m)?\.youzan\.com\/.*[?&](?:(?:kdt_id|kdtId)=19208477|(?:app_id|appId)=wxa1dd37e8fb080d9a)(?:&|$)|shop19400645(?:\.m)?\.youzan\.com\/), timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/baidi.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
 白帝订奶签到 = type=cron, cronexp="{{{minute}}} {{{hour}}} * * *", wake-system=true, timeout=120, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/baidi.js, argument=mode=task&notify={{{notify}}}
 
 [MITM]
-hostname = %APPEND% h5.youzan.com
+hostname = %APPEND% h5.youzan.com, h5.m.youzan.com, shop19400645.m.youzan.com, shop19400645.youzan.com

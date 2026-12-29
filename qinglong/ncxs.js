@@ -8,6 +8,8 @@ new Env('奶茶先生签到');
 必填内容  xuser 对应同一账号的 x-user 请求头，用于续期。
 补充说明  cardId 对应 cardid 或 x-cardid。可保留原存储的 token、headers 和 campaignId。
 
+可选变量 QL_NCXS_OPTIONS 示例 force=1&campaignId=活动编号，按需填写。青龙不使用 Surge 策略。
+
 变量值示例（只粘贴下一行 JSON，替换示例值，不加外层引号）
 {"xuser":"示例","cardId":"示例"}
 
@@ -15,12 +17,13 @@ new Env('奶茶先生签到');
 仅使用本人凭据。青龙不会自动同步手机数据，请在面板填写，勿将真实值写入脚本。
 使用 Node.js 22 或更高版本。只需上传本文件，运行组件已内置。
 
-原作 TG@ZenMoFiShi · ZenmoFeiShi/Qx ncxs.js v1.0.0
+原作 TG@ZenMoFiShi · ZenmoFeiShi/Qx ncxs.js v1.0.1
 https://github.com/ZenmoFeiShi/Qx
 */
 const config = {"title": "奶茶先生签到", "env": "QL_NCXS", "keys": ["ncxs_qx_state_v1"], "timeout": 120};
 
 function task({$argument, $persistentStore, $httpClient, $notification, $done, console}, module, exports) {
+$argument += "&" + (process.env.QL_NCXS_OPTIONS || "");
 // ---- Surge 平台层（适配 leoqyellow）----
 function __surgeArgValue(name) {
     const arg = typeof $argument !== "undefined" ? String($argument || "") : "";
@@ -469,19 +472,21 @@ function ncxsFinish() {
 }
 
 function ncxsRunTask() {
-  var policy = "";
-  var args = {};
-  try {
-    if (typeof $argument === "string" && $argument) {
-      var pairs = $argument.split("&");
-      for (var i = 0; i < pairs.length; i++) {
-        var p = pairs[i].split("=");
-        if (p.length >= 2) args[decodeURIComponent(p[0])] = decodeURIComponent(p.slice(1).join("="));
-      }
+  var vars = Object.create(null);
+  String(typeof $argument === "string" ? $argument : "").split("&").forEach(function(pair) {
+    var i = pair.indexOf("=");
+    if (i < 1) return;
+    try { vars[decodeURIComponent(pair.slice(0,i))] = decodeURIComponent(pair.slice(i+1)); } catch (_) {}
+  });
+  var args = Object.create(null);
+  ["policy", "force", "manual", "campaignId"].forEach(function (k) {
+    if (Object.prototype.hasOwnProperty.call(vars, k) && typeof vars[k] === "string") {
+      args[k] = vars[k].trim();
     }
-  } catch (e) {}
-  if (args.policy) policy = args.policy;
-  var forceRefresh = args.force === "1" || args.force === "true";
+  });
+  if (args.campaignId === "自动") delete args.campaignId;
+  var policy = "";
+  var forceRefresh = /^(1|true)$/i.test(args.force || "");
   var state = ncxsReadState();
   if (!state.xuser && !state.token) {
     __surgeNotify("奶茶先生", "尚未获取登录凭据", "请检查 QL_NCXS 的 xuser 字段");

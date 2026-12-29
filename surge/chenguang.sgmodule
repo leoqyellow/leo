@@ -7,7 +7,7 @@
 
 [Script]
 晨光牛奶新鲜订 登录凭据 1 = type=http-response, pattern=^https:\/\/www\.tianshangding\.net\/XcxWebService\/TsdXcx\.asmx\/(?:get_vipId|GetOpenid_v2|Get_sessionKey)(?:\?|$), requires-body={{{capture}}}, max-size=1048576, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/chenguang.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
-晨光牛奶新鲜订 登录凭据 2 = type=http-request, pattern=^https:\/\/www\.tianshangding\.net\/.*[?&]nzid=, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/chenguang.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
+晨光牛奶新鲜订 登录凭据 2 = type=http-request, pattern=^https:\/\/www\.tianshangding\.net\/.*[?&](?:nzid|openid|vipId)=, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/chenguang.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
 晨光牛奶新鲜订 登录凭据 3 = type=http-request, pattern=^https:\/\/vip\.tianshangding\.net\/api\/, timeout=10, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/chenguang.js, argument=mode=capture&notify={{{notify}}}&capture={{{capture}}}
 晨光牛奶新鲜订签到 = type=cron, cronexp="{{{minute}}} {{{hour}}} * * *", wake-system=true, timeout=120, script-path=https://raw.githubusercontent.com/leoqyellow/leo/main/surge/chenguang.js, argument=mode=task&notify={{{notify}}}&target={{{target}}}
 

@@ -1,6 +1,6 @@
 # 青龙签到任务
 
-这 28 个任务从 [ZenmoFeiShi/Qx](https://github.com/ZenmoFeiShi/Qx) 的 Surge 适配版移植而来。每个应用独立运行，使用 Node.js 22 或更高版本和内置模块。
+这 29 个任务从 [ZenmoFeiShi/Qx](https://github.com/ZenmoFeiShi/Qx) 的 Surge 适配版移植而来。每个应用独立运行，使用 Node.js 22 或更高版本和内置模块。
 
 ## 安装与试跑
 
@@ -43,6 +43,13 @@
 | 茉莉奶白签到 | [mlnb.js](./mlnb.js) | `QL_MLNB` | `25 8,12,20 * * *` | `mlnb_qx_state_v1` |
 | 白帝订奶签到 | [baidi.js](./baidi.js) | `QL_BAIDI` | `12 8 * * *` | `baidi_milk_qx_v1` |
 | 晨光牛奶新鲜订签到 | [chenguang.js](./chenguang.js) | `QL_CHENGUANG` | `16 8 * * *` | `chenguang_milk_qx_v1` |
+| 活力伊利签到 | [hlyl.js](./hlyl.js) | `QL_HLYL` | `23 8 * * *` | `hlyl_qx_state_v1` |
+
+可选参数单独填在以下环境变量中，凭据变量仍按下方示例填写。
+
+- 可选变量 QL_TELD_OPTIONS 填 freeMakeup=1 才会使用免费补签卡。视频和评论需手动完成。
+- 可选变量 QL_ALITTLE_OPTIONS 示例 autoProfile=false&autoResign=true&shareTask=true&shareCap=100
+- 可选变量 QL_NCXS_OPTIONS 示例 force=1&campaignId=活动编号，按需填写。青龙不使用 Surge 策略。
 
 ## 凭据示例
 
@@ -78,6 +85,12 @@
 
 ```json
 {"vipId":"示例","openid":"示例","target":""}
+```
+
+### 活力伊利签到 · `QL_HLYL`
+
+```json
+{"token":"示例","tenantId":"1559474730809618433"}
 ```
 
 ### CalShot 每日打卡 · `QL_CALSHOT`
